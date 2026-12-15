@@ -213,6 +213,7 @@ input.f,select.f{width:100%;font:inherit;font-size:16px;padding:12px;border-radi
 <label class="f">Trình độ của bé</label><select class="f" id="sLevel"><option value="begin">Mới bắt đầu (nhiều từ vựng)</option><option value="mid">Khá (cân bằng, luyện thi nhiều hơn)</option><option value="good">Giỏi (chủ yếu dạng bài thi)</option></select>
 <label class="f">Đang học đến bài số</label><input class="f" id="sPath" type="number" min="1" max="30">
 <label class="f">Ngôn ngữ môn Toán</label><select class="f" id="sML"><option value="vi">Tiếng Việt</option><option value="en">Tiếng Anh (Math in English)</option></select>
+<label class="f">Cách nói chuyện với cô Thỏ</label><select class="f" id="sHF"><option value="1">Nói trực tiếp: cô hỏi xong tự nghe, tự chấm, tự sang câu</option><option value="0">Bấm 🎤 mỗi lần nói</option></select>
 <label class="f">Tính cách cô Thỏ</label><select class="f" id="sPers"></select>
 <label class="f">Giọng tiếng Anh (giọng Anh-Anh giống đề Cambridge)</label><select class="f" id="sEn"></select>
 <label class="f">Giọng tiếng Việt</label><select class="f" id="sVi"></select>
@@ -334,7 +335,7 @@ const PHRASES=[
 
 /* ================= TRẠNG THÁI ================= */
 const KEY='thoBong_v1';
-let S={stars:0,name:'Lucy',age:'five',rate:.9,examRate:1,pitch:1,persona:'easy',level:'mid',voice:'auto',enVoice:'',viVoice:'',cVoice:'buttery',viRate:1.15,learned:{},path:0,mistakes:{}};
+let S={stars:0,name:'Lucy',age:'five',rate:.9,examRate:1,pitch:1,persona:'easy',level:'mid',voice:'auto',enVoice:'',viVoice:'',cVoice:'buttery',viRate:1.15,handsFree:true,learned:{},path:0,mistakes:{}};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
 if(S.rate===.85)S.rate=.9;if(S.name==='Na')S.name='Lucy';if(!S.viRate)S.viRate=1.15;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
@@ -388,6 +389,9 @@ const viOf=w=>(VOCAB[String(w).toLowerCase()]||{}).vi||EXTRA[w]||w;
 
 /* ================= GIỌNG ĐỌC ================= */
 let TTS=null,DICT=null,SAMPLE=null,sayId=0,EXAM=false;
+let autoMic=null,autoTok=0,autoNextFn=null,armTok=null;
+function armNext(){armTok=autoTok}
+function afterSpeech(){if(!S.handsFree)return;if(armTok!=null&&armTok===autoTok){armTok=null;const f=autoNextFn,t=autoTok;setTimeout(()=>{if(t===autoTok&&f)f()},700);return}if(autoMic&&!cur){const f=autoMic;setTimeout(()=>{if(autoMic===f&&!cur)f(true)},350)}}
 function cuse(n){try{return window.claude&&window.claude.use?Promise.resolve(window.claude.use(n)).catch(()=>null):Promise.resolve(null)}catch(e){return Promise.resolve(null)}}
 cuse('tts').then(t=>{TTS=t||null});
 cuse('sample').then(s=>{SAMPLE=s||null});
@@ -406,7 +410,7 @@ async function say(lines){
    try{await TTS.speak(lines.map(x=>({text:x.t,language:x.l==='vi'?'vi':'en',voice:S.cVoice||'buttery',rate:x.l==='en'?enRate(x):(x.rate||S.viRate||1.15)})));return}
    catch(e){if(id!==sayId)return;const c=e&&e.code;if(c==='viewer_stopped')return;if(c==='not_granted')TTS=null}}
   if(id!==sayId)return;await webSay(lines);
- }finally{if(id===sayId)setTalking(false)}}
+ }finally{if(id===sayId){setTalking(false);afterSpeech()}}}
 function allVoices(){try{return speechSynthesis.getVoices()||[]}catch(e){return[]}}
 function enVoice(){const vs=allVoices();if(typeof US!=='undefined'&&US){const u=vs.find(v=>/Samantha|Google US English|Aria|Jenny|Ava|Allison/.test(v.name)&&/en[-_]US/i.test(v.lang))||vs.find(v=>/en[-_]US/i.test(v.lang));if(u)return u}const v=vs.find(v=>v.name===S.enVoice);if(v)return v;
  for(const re of [/Daniel/,/Google UK English Female/,/Serena/,/Kate/,/Sonia|Libby|Ryan|Hazel/,/Samantha/,/Google US English/,/Aria|Jenny|Zira/])
@@ -424,7 +428,8 @@ let nativeOK=!!SR,cur=null,dictSess=null,curMic=null;
 function setMic(state){if(!curMic)return;curMic.classList.toggle('on',state==='on');curMic.classList.toggle('busy',state==='busy');curMic.textContent=state==='on'?'⏹':state==='busy'?'⏳':'🎤';
  const l=curMic.parentNode.querySelector('.miclbl');if(l)l.textContent=state==='on'?'Đang nghe… nói xong Thỏ tự dừng (hoặc chạm ⏹)':state==='busy'?'Thỏ đang chấm…':'Chạm 🎤 rồi nói'}
 function stopListening(){if(cur){try{cur.stop()}catch(e){}}}
-function listen(onHeard,lo){const LONG=!!(lo&&lo.long);return new Promise(resolve=>{
+function listen(onHeard,lo){const LONG=!!(lo&&lo.long),AUTO=!!(lo&&lo.auto);return new Promise(resolve=>{
+ if(AUTO&&!nativeOK){resolve({autofail:true});return}
  stopSpeaking();
  let done=false,alts=[],partial='',impl=null,silence=null,noSpeech=null,maxT=null,spoke=false;
  const finish=extra=>{if(done)return;done=true;[silence,noSpeech,maxT].forEach(clearTimeout);cur=null;dictSess=null;try{impl&&impl.abort&&impl.abort()}catch(e){}setMic('idle');
@@ -437,9 +442,9 @@ function listen(onHeard,lo){const LONG=!!(lo&&lo.long);return new Promise(resolv
    r.onresult=e=>{const fin=[];let inter='';for(let i=0;i<e.results.length;i++){const q=e.results[i];if(q.isFinal)fin.push(q);else inter+=q[0].transcript+' '}
     if(fin.length){const last=fin[fin.length-1];const pre=fin.slice(0,-1).map(q=>q[0].transcript).join(' ');alts=[];for(let k=0;k<last.length;k++)alts.push((pre+' '+last[k].transcript).trim())}
     heard(fin.map(q=>q[0].transcript).join(' ')+' '+inter)};
-   r.onerror=e=>{if(['not-allowed','service-not-allowed','audio-capture'].includes(e.error)){nativeOK=false;finish(DICT?{retry:true}:{none:true})}};
+   r.onerror=e=>{if(['not-allowed','service-not-allowed','audio-capture'].includes(e.error)){if(AUTO){finish({autofail:true});return}nativeOK=false;finish(DICT?{retry:true}:{none:true})}};
    r.onend=()=>finish();
-   r.start();setMic('on');return}catch(e){nativeOK=false}}
+   r.start();setMic('on');return}catch(e){if(AUTO){finish({autofail:true});return}nativeOK=false}}
  if(DICT){let acc='';impl={stop:()=>{Promise.resolve(DICT.stop()).catch(()=>{})}};
    dictSess={partial:t=>heard(acc+' '+t),final:t=>{acc=(acc+' '+t).trim();alts=[acc];heard(acc)},end:()=>finish()};
    setMic('on');
@@ -454,7 +459,7 @@ const fixLines=(stars,fix,model)=>[V((stars>=2?P().almost:P().wrong)+fix),...(mo
 
 /* ================= KHUNG ================= */
 function frame(title,{home=false,pick=false}={}){
- stopSpeaking();stopListening();EXAM=false;
+ stopSpeaking();stopListening();EXAM=false;autoMic=null;autoNextFn=null;armTok=null;autoTok++;
  const app=$('#app');app.innerHTML='';app.className=home?'home':'';
  const top=el('div','top');
  if(home||pick){const st=el('button','ibtn','⚙️');st.setAttribute('aria-label','Cài đặt');st.onclick=()=>go('settings');top.appendChild(st)}
@@ -478,21 +483,24 @@ function speakBox(parent,cfg){
  const pg=el('div','pgrade');pg.appendChild(txt('div','pgt','Bố mẹ nghe bé nói và chấm:'));
  [['⭐⭐⭐ Đúng, rõ ràng',3],['⭐⭐ Gần đúng',2],['⭐ Chưa được',1]].forEach(([t,s])=>{const b=txt('button','btn',t);b.onclick=()=>result(s,s>=3?null:cfg.parentFix||'nghe mẫu và nói lại cả câu nhé.');pg.appendChild(b)});
  wrap.appendChild(pg);pl.onclick=()=>pg.classList.toggle('show');
- let empty=0;
- function result(stars,fix){cfg.report(stars);
+ let empty=0,tries=0;const tk=autoTok;
+ function result(stars,fix){tries++;cfg.report(stars);if(stars>=3&&tk===autoTok)autoMic=null;if(stars<3&&tries>=3&&tk===autoTok){autoMic=null;armNext()}
   if(stars>=3){mood('happy');burst();say(praiseLines())}
   else{mood('think');say(fixLines(stars,fix,cfg.model().filter(x=>x.l==='en').map(x=>({...x,rate:.75}))))}}
  const showHeard=t=>{heard.textContent='';heard.append('Thỏ nghe: ');heard.appendChild(txt('b','',t))};
- mic.onclick=()=>{
+ mic.onclick=(a0)=>{
   if(cur){stopListening();return}
+  const isAuto=a0===true;
   curMic=mic;heard.textContent='';
-  listen(showHeard,{long:cfg.long}).then(res=>{
+  listen(showHeard,{long:cfg.long,auto:isAuto}).then(res=>{
+   if(res.autofail){autoMic=null;heard.textContent='Máy này cần chạm 🎤 mỗi lần nói (chế độ tự nghe không chạy được ở đây).';return}
+   if(res.alts&&res.alts.length){const c0=norm(res.alts[0]);if(/^(again|repeat|say again|nghe lai)$/.test(c0)){say(cfg.model());return}if(/^(next|skip)$/.test(c0)&&autoNextFn){autoNextFn();return}}
    if(res.none){pg.classList.add('show');heard.textContent='Trang này chưa dùng được micro. Bố mẹ chấm giúp ở dưới nhé.';return}
    if(res.retry){heard.textContent='Chạm 🎤 thêm một lần nữa nhé!';return}
-   if(!res.alts.length){empty++;heard.textContent='Thỏ chưa nghe thấy gì…';say([V('Thỏ chưa nghe thấy con nói. Con chạm micro rồi nói to hơn nhé!')]);if(empty>=2)pg.classList.add('show');return}
+   if(!res.alts.length){empty++;heard.textContent='Thỏ chưa nghe thấy gì…';if(empty>=2){autoMic=null;pg.classList.add('show')}say([V(S.handsFree&&empty<2?'Thỏ chưa nghe thấy. Con nói to hơn một chút nhé!':'Thỏ chưa nghe thấy con nói. Con chạm micro rồi nói to hơn nhé!')]);return}
    let g=null,ga='';for(const a of res.alts){const r=cfg.grade(norm(a),a);if(!g||r.stars>g.stars){g=r;ga=a}}
    showHeard(ga);result(g.stars,g.fix)})};
- parent.appendChild(wrap)}
+ parent.appendChild(wrap);if(S.handsFree)autoMic=()=>mic.onclick(true)}
 
 /* ================= CẢNH (giới từ) ================= */
 const BASES={chair:['🪑',84,['on','under','next']],bed:['🛏️',96,['on','under','next']],car:['🚗',84,['on','next','front','behind']],house:['🏠',100,['front','behind','next']],tree:['🌳',120,['intree','behind','next','front']],box:['',0,['in']]};
@@ -527,7 +535,7 @@ function choice(area,ctx,report,{intro,lines,vi,opts,render,cls,hintBtn=true}){
  const box=el('div','opts');let wrong=0,fin=false;const btns=[];
  shuffle(opts).forEach(o=>{const b=el('button','opt'+(cls?' '+cls:''));render(o,b);btns.push([b,o]);
   b.onclick=()=>{if(fin)return;
-   if(o.ok){fin=true;b.classList.add('ok');mood('happy');burst();report(Math.max(1,3-wrong));say(praiseLines(vi))}
+   if(o.ok){fin=true;b.classList.add('ok');mood('happy');burst();report(Math.max(1,3-wrong));armNext();say(praiseLines(vi))}
    else{wrong++;b.classList.add('no');setTimeout(()=>b.classList.remove('no'),500);mood('think');
     if(wrong>=2)btns.forEach(([bb,oo])=>oo.ok&&bb.classList.add('hint'));
     say([V((wrong>=2?P().wrong:P().almost)+vi),V(wrong>=2?'Đáp án đúng đang nhấp nháy đó.':'Nghe lại nhé:'),...lines().slice(0,1).map(x=>({...x,rate:.8}))])}};box.appendChild(b)});
@@ -558,7 +566,7 @@ lpaint:{sec:'Nghe',name:'Nghe và tô màu',make:()=>{const sh=pick(Object.keys(
   const play=el('button','btn y sm','🔊 Nghe lại');card.appendChild(play);const shp=el('div','',SHAPES[sh]);card.appendChild(shp);
   const pal=el('div','pal');let wrong=0,fin=false;
   Object.entries(PALETTE).forEach(([n,cc])=>{const b=el('button');b.style.background=cc;b.setAttribute('aria-label',n);b.onclick=()=>{if(fin)return;shp.querySelectorAll('.f').forEach(p=>p.style.fill=cc);
-   if(n===col){fin=true;mood('happy');burst();report(Math.max(1,3-wrong));say(praiseLines('"'+col+'" là '+viOf(col)+'.'))}
+   if(n===col){fin=true;mood('happy');burst();report(Math.max(1,3-wrong));armNext();say(praiseLines('"'+col+'" là '+viOf(col)+'.'))}
    else{wrong++;mood('think');say([V(P().almost+'Đây là màu '+viOf(n)+', tiếng Anh là'),E(n),V('Thỏ nói là:'),E(s,.8)])}};pal.appendChild(b)});
   card.appendChild(pal);area.appendChild(card);const intro=()=>say([E(s),E(s)]);play.onclick=intro;intro()}}}},
 /* ---------- ĐỌC & VIẾT ---------- */
@@ -570,7 +578,7 @@ ryesno:{sec:'Đọc & Viết',name:'Đọc – đúng hay sai',make:o=>{const t=
   const box=el('div','opts two');let wrong=0,fin=false;
   [['✔️',true],['❌',false]].forEach(([e,v])=>{const b=txt('button','opt',e);b.onclick=()=>{if(fin)return;
    const exp=truth?'Đúng, đây là '+show[2]+'.':'Sai, vì đây là '+show[2]+' ('+show[0]+'), còn câu nói "'+named[0]+'" là '+named[2]+'.';
-   if(v===truth){fin=true;b.classList.add('ok');mood('happy');burst();report(wrong?1:3);say(praiseLines(exp))}
+   if(v===truth){fin=true;b.classList.add('ok');mood('happy');burst();report(wrong?1:3);armNext();say(praiseLines(exp))}
    else{wrong++;b.classList.add('no');mood('think');say([V(P().wrong+exp),E(sent,.8)])}};box.appendChild(b)});
   card.appendChild(box);area.appendChild(card);say([V('Con tự đọc câu rồi chọn đúng hay sai nhé.')])}}}},
 rspell:{sec:'Đọc & Viết',name:'Xếp chữ thành từ',make:o=>{const t=topicFor(o);let pool=t?t.words.map(w=>w[0]).filter(w=>SPELLW.includes(w)):[];if(!pool.length)pool=SPELLW;const w=pick(pool);const v=VOCAB[w];
@@ -580,7 +588,7 @@ rspell:{sec:'Đọc & Viết',name:'Xếp chữ thành từ',make:o=>{const t=to
   const tiles=el('div','tiles2');let pos=0,wrong=0;
   sc.forEach(ch=>{const b=txt('button','ltile',ch);b.onclick=()=>{if(b.disabled)return;
    if(ch===w[pos]){slots.children[pos].textContent=ch;slots.children[pos].classList.add('ok');b.disabled=true;b.classList.add('used');pos++;
-    if(pos===w.length){mood('happy');burst();report(wrong===0?3:wrong<=2?2:1);say(praiseLines(w+' là '+(v?v.vi:'')+'.').concat([E(w,.8)]))}}
+    if(pos===w.length){mood('happy');burst();report(wrong===0?3:wrong<=2?2:1);armNext();say(praiseLines(w+' là '+(v?v.vi:'')+'.').concat([E(w,.8)]))}}
    else{wrong++;b.classList.add('no');setTimeout(()=>b.classList.remove('no'),450);if(wrong>=2){[...tiles.children].find(x=>!x.disabled&&x.textContent===w[pos]).classList.add('hint')}
     if(wrong===1)say([V(P().almost+'chữ tiếp theo chưa phải chữ '+ch.toUpperCase()+'. Con nghe từ này:'),E(w,.7)])}};tiles.appendChild(b)});
   card.appendChild(tiles);
@@ -651,9 +659,10 @@ function session(title,items,opt={}){
  const area=el('div');b.appendChild(area);
  const next=el('button','btn p next','Tiếp theo ▶');b.appendChild(next);
  function step(){if(i>=queue.length)return finish();fillb.style.width=Math.round(i/queue.length*100)+'%';
-  area.innerHTML='';next.classList.remove('show');const it=queue[i];let first=null,best=0;
+  area.innerHTML='';next.classList.remove('show');const it=queue[i];let first=null,best=0;autoMic=null;armTok=null;autoTok++;autoNextFn=()=>{if(next.classList.contains('show'))next.onclick()};
   tag.textContent=(it.retry?'🔁 Luyện lại dạng bài vừa sai · ':'')+it.name+' · '+(i+1)+'/'+queue.length;
-  it.run(area,s=>{if(first==null)first=s;best=Math.max(best,s);next.classList.add('show');if(s>=3)next.classList.add('pulse')},{exam:EXAM});
+  it.run(area,s=>{if(first==null)first=s;best=Math.max(best,s);next.classList.add('show');if(s>=3){next.classList.add('pulse');autoMic=null;armNext()}},{exam:EXAM});
+  if(S.handsFree)tag.textContent+=' · 🎙️ tự nghe';
   next.onclick=()=>{next.classList.remove('pulse');const f=first==null?0:first;res.push({type:it.type,sec:it.sec,name:it.name,first:f,best,retry:!!it.retry});
    if(f>=3)addStars(1);
    if(f<3){S.mistakes[it.type]=(S.mistakes[it.type]||0)+1;if(!it.retry&&!opt.noRetry){const r=make(it.type,it.opt);r.retry=true;queue.splice(Math.min(i+3,queue.length),0,r)}}
@@ -789,7 +798,7 @@ function mchoice(area,report,o){const en=ML()==='en';
  const box=el('div','opts'+(o.two?' two':''));let wrong=0,fin=false;const btns=[];
  (o.keep?o.opts:shuffle(o.opts)).forEach(op=>{const b=el('button','opt '+(o.cls==null?'txt':o.cls));if(op.h)b.innerHTML=op.h;else b.textContent=op.t;btns.push([b,op]);
   b.onclick=()=>{if(fin)return;
-   if(op.ok){fin=true;b.classList.add('ok');mood('happy');burst();report(Math.max(1,3-wrong));const p=pick(P().praise);say([E(p[0]),V(p[1]),...(S.persona!=='strict'?(en?[E(o.ee)]:[V(o.ev)]):[])])}
+   if(op.ok){fin=true;b.classList.add('ok');mood('happy');burst();report(Math.max(1,3-wrong));armNext();const p=pick(P().praise);say([E(p[0]),V(p[1]),...(S.persona!=='strict'?(en?[E(o.ee)]:[V(o.ev)]):[])])}
    else{wrong++;b.classList.add('no');setTimeout(()=>b.classList.remove('no'),500);mood('think');
     if(wrong>=2){btns.forEach(([bb,oo])=>oo.ok&&bb.classList.add('hint'));say(en?[E('Look again. '+o.ee),V(o.ev)]:[V(P().wrong+o.ev)])}
     else say(en?[E(o.he||'Not quite. Try again!'),...(o.hv?[V(o.hv)]:[])]:[V(P().almost+(o.hv||'con xem kỹ lại nhé.'))])}};box.appendChild(b)});
@@ -883,13 +892,20 @@ SCREENS.mschool=(id)=>{const sc=MSCHOOLS[id];const b=frame('Toán – '+sc.name)
 /* ================= NEWTON VÒNG 2: PHỎNG VẤN TƯ DUY ================= */
 const VIN={'không':0,'một':1,'mốt':1,'hai':2,'ba':3,'bốn':4,'tư':4,'năm':5,'lăm':5,'sáu':6,'bảy':7,'bẩy':7,'tám':8,'chín':9};
 const ENT={thirty:30,forty:40,fifty:50,sixty:60,seventy:70,eighty:80,ninety:90,hundred:100};
-function parseNums(t){t=(t||'').toLowerCase();const d=t.match(/\d+/g);if(d)return d.map(Number);const out=[];const tk=t.replace(/[^a-zà-ỹ\s]/g,' ').split(/\s+/).filter(Boolean);
+function numTokens(t){t=(t||'').toLowerCase().replace(/(\d),(\d)/g,'$1$2').replace(/[+=×x−\-]/g,m=>' '+({'+':'cộng','=':'bằng','−':'trừ','-':'trừ'}[m]||m)+' ');const tk=t.replace(/[^a-z0-9à-ỹđ\s]/g,' ').split(/\s+/).filter(Boolean);const out=[];
  for(let i=0;i<tk.length;i++){const w=tk[i];
-  if(w==='mười'){let v=10;if(VIN[tk[i+1]]!=null&&tk[i+1]!=='không'){v+=VIN[tk[i+1]];i++}out.push(v);continue}
-  if(VIN[w]!=null){let v=VIN[w];if(tk[i+1]==='mươi'){v*=10;i++;if(VIN[tk[i+1]]!=null&&tk[i+1]!=='không'){v+=VIN[tk[i+1]];i++}}out.push(v);continue}
-  const k=NUMW.indexOf(w);if(k>=0){out.push(k);continue}
-  if(ENT[w]){let v=ENT[w];const u=NUMW.indexOf(tk[i+1]);if(u>0&&u<10){v+=u;i++}out.push(v)}}
+  if(/^\d+$/.test(w)){out.push({v:+w,i});continue}
+  if(w==='mười'){let v=10;if(VIN[tk[i+1]]!=null&&tk[i+1]!=='không'){v+=VIN[tk[i+1]];i++}out.push({v,i});continue}
+  if(VIN[w]!=null&&!(w==='năm'&&/^(nay|ngoái|học|tuổi)$/.test(tk[i+1]||''))){let v=VIN[w];if(tk[i+1]==='mươi'){v*=10;i++;if(VIN[tk[i+1]]!=null&&tk[i+1]!=='không'){v+=VIN[tk[i+1]];i++}}else if(tk[i+1]==='trăm'){v*=100;i++}out.push({v,i});continue}
+  const k=NUMW.indexOf(w);if(k>=0){out.push({v:k,i});continue}
+  if(ENT[w]){let v=ENT[w];const u=NUMW.indexOf(tk[i+1]);if(u>0&&u<10){v+=u;i++}out.push({v,i});continue}
+  out.push({w,i})}
  return out}
+function parseNums(t){return numTokens(t).filter(x=>x.v!=null).map(x=>x.v)}
+/* Lấy đáp án từ câu bé nói: ưu tiên số đứng sau "bằng / là / được / còn / equals / is / makes", nếu không có thì lấy số cuối cùng */
+function pickAnswer(t,n){const tk=numTokens(t);const nums=tk.filter(x=>x.v!=null);if(!nums.length)return[];
+ if(n===1){const KEY=/^(bằng|là|được|còn|ra|equals|is|makes|are)$/;let ans=null;for(let j=0;j<tk.length;j++){if(tk[j].w&&KEY.test(tk[j].w)){const nx=tk.slice(j+1).find(x=>x.v!=null);if(nx)ans=nx.v}}return[ans!=null?ans:nums[nums.length-1].v]}
+ return nums.slice(-n).map(x=>x.v)}
 const rr=(e,n)=>'<span class="em">'+Array(n).fill(e).join('</span><span class="em">')+'</span>';
 function scaleHTML(left,right){return'<div class="scale"><div class="pan">'+left+'</div><div class="eq">=</div><div class="pan num">'+right+'</div></div>'}
 function pizzaSVG(n){let s='<svg width="96" height="96" viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="#FFD45C" stroke="#C98A2B" stroke-width="5"/>';for(let i=0;i<n;i++){const a=(i/n)*2*Math.PI-Math.PI/2;s+='<line x1="50" y1="50" x2="'+(50+44*Math.cos(a)).toFixed(1)+'" y2="'+(50+44*Math.sin(a)).toFixed(1)+'" stroke="#C98A2B" stroke-width="3"/>'}return s+'<circle cx="35" cy="38" r="5" fill="#E05A4F"/><circle cx="62" cy="60" r="5" fill="#E05A4F"/><circle cx="58" cy="32" r="4" fill="#E05A4F"/></svg>'}
@@ -910,20 +926,20 @@ function interview(area,report,steps){const en=ML()==='en';let si=0,wrong=0,hint
   const row=el('div','row');const r1=txt('button','btn y sm','🔊 Nghe lại');r1.onclick=()=>say(en?[E(st.qe)]:[V(st.qv)]);
   const r2=txt('button','btn sm','💡 Gợi ý');let hi=0;r2.onclick=()=>{hinted++;const h=(en?st.he:st.hv)||[];say(en?[E(h[Math.min(hi,h.length-1)]||'Think step by step.'),V((st.hv||[])[Math.min(hi,(st.hv||[]).length-1)]||'')]:[V(h[Math.min(hi,h.length-1)]||'Con nghĩ từng bước nhé.')]);hi++};
   const mw=el('div','micw');const mic=txt('button','mic sm2','🎤');mw.appendChild(mic);mw.appendChild(txt('div','miclbl','Nói đáp án'));
-  mic.onclick=()=>{if(cur){stopListening();return}curMic=mic;listen(t=>{},{lang:en?'en-US':'vi-VN'}).then(res=>{if(!res.alts||!res.alts.length){if(res.none)say([V('Máy này chưa nghe được micro, con bấm số nhé.')]);return}
-    let ns=[];for(const a of res.alts){ns=parseNums(a);if(ns.length)break}if(!ns.length){say([V('Cô chưa nghe ra số. Con nói lại hoặc bấm số nhé.')]);return}
+  mic.onclick=(a)=>{if(cur){stopListening();return}curMic=mic;listen(t=>{},{lang:en?'en-US':'vi-VN',auto:a===true}).then(res=>{if(res.autofail){autoMic=null;return}if(!res.alts||!res.alts.length){if(res.none)say([V('Máy này chưa nghe được micro, con bấm số nhé.')]);autoMic=null;return}
+    let ns=[];for(const a of res.alts){ns=pickAnswer(a,val.length);if(ns.length)break}if(!ns.length){const c0=norm(res.alts[0]);if(/again|repeat|nghe lai|lại/.test(c0)){say(en?[E(st.qe)]:[V(st.qv)]);return}if(/goi y|gợi ý|help|hint/.test(res.alts[0].toLowerCase())){r2.onclick();return}say([V('Cô chưa nghe ra số. Con nói lại hoặc bấm số nhé.')]);return}
     ns.slice(0,val.length).forEach((n,i)=>val[i]=String(n));mark();check()})};
-  row.append(r1,mw,r2);card.appendChild(row);
+  row.append(r1,mw,r2);card.appendChild(row);if(S.handsFree)autoMic=()=>mic.onclick(true);
   function check(){if(val.some(v=>v===''))return say([V(en?'Con điền đủ các ô nhé.':'Con điền đủ các ô nhé.')]);
    const ok=val.map((v,i)=>+v===st.ans[i]);
    if(ok.every(Boolean)){mood('happy');burst();boxes.forEach(b=>b.parentNode.classList.add('good'));
     const p=pick(P().praise);const ex=en?[E(st.xe)]:[V(st.xv)];
-    if(si<steps.length-1){say([E(p[0]),V(p[1]),...ex,V(en?'':'Cô hỏi tiếp nhé!'),...(en?[E('Next question!')]:[])].filter(x=>x.t));si++;setTimeout(show,2600)}
+    if(si<steps.length-1){autoMic=null;say([E(p[0]),V(p[1]),...ex,V(en?'':'Cô hỏi tiếp nhé!'),...(en?[E('Next question!')]:[])].filter(x=>x.t)).then(()=>{si++;show()})}
     else{report(score());say([E(p[0]),V(p[1]),...ex]);done()}}
    else{wrong++;mood('think');ok.forEach((g,i)=>{if(!g){val[i]='';boxes[i].parentNode.classList.add('bad');setTimeout(()=>boxes[i].parentNode.classList.remove('bad'),600)}});bi=ok.findIndex(g=>!g);mark();
     const h=(en?st.he:st.hv)||[];
     if(wrong%3===0){st.ans.forEach((a,i)=>val[i]=String(a));mark();say([V(P().wrong+(st.xv))].concat(en?[E(st.xe)]:[]));
-     if(si<steps.length-1){si++;setTimeout(show,4200)}else{report(score());done()}}
+     if(si<steps.length-1){autoMic=null;si++;setTimeout(show,4200)}else{report(score());done()}}
     else{const k=Math.min((wrong%3)-1,h.length-1);say(en?[E('Not yet. '+(h[k]||'Try again.')),V((st.hv||[])[k]||'')]:[V(P().almost+(h[k]||'con thử lại nhé.'))])}}}
   say(en?[E(st.qe)]:[V(st.qv)])}
  function done(){const w=el('div','row');const b=txt('button','btn sm','🎤 Con giải thích cách làm');b.onclick=()=>{curMic=null;say([V('Con nói cho cô nghe con đã nghĩ thế nào nhé.')]).then(()=>listen(()=>{},{lang:en?'en-US':'vi-VN',long:true}).then(res=>{const said=res.alts&&res.alts.length;mood('happy');say(said?[V('Con giải thích rõ ràng lắm! Giám khảo rất thích bé biết nói cách mình nghĩ.'),V('Cách giải của cô: '+steps.map(s=>s.xv).join(' '))]:[V('Cách giải của cô: '+steps.map(s=>s.xv).join(' '))])}))};
@@ -1038,10 +1054,10 @@ Reply ONLY with JSON {"en": string, "vi": string}.
 "vi": max 2 short Vietnamese sentences matching the personality; if she answered with one word, wrong grammar or Vietnamese, show the full English sentence to say. "" if nothing needed.
 Never ask for address, school, phone or other private details. No scary or adult topics.
 ${hist.length?'Conversation so far:\n'+hist.slice(-12).join('\n'):'Start: greet her by name and ask a first easy question.'}`;
-  try{const r=await SAMPLE.json(prompt,{cache:false,modelTier:'quick'});const en=String(r&&r.en||'').slice(0,400),vi=String(r&&r.vi||'').slice(0,400);hist.push('Bunny: '+en);add('b',en,vi);st.textContent='Đến lượt con! Chạm 🎤 và nói nhé.';mood(null);await say([E(en),...(vi?[V(vi)]:[])])}
+  try{const r=await SAMPLE.json(prompt,{cache:false,modelTier:'quick'});const en=String(r&&r.en||'').slice(0,400),vi=String(r&&r.vi||'').slice(0,400);hist.push('Bunny: '+en);add('b',en,vi);st.textContent=S.handsFree?'Đến lượt con! Thỏ đang nghe…':'Đến lượt con! Chạm 🎤 và nói nhé.';mood(null);if(S.handsFree)autoMic=()=>mic.onclick(true);await say([E(en),...(vi?[V(vi)]:[])])}
   catch(e){st.textContent=e&&e.code==='rate_limited'?'Thỏ hơi mệt, chờ chút rồi thử lại nhé.':'Thỏ chưa trả lời được. Thử lại nhé.';mood(null)}finally{busy=false}}
  send.onclick=()=>{const t=inp.value.trim();if(!t)return;inp.value='';ask(t)};inp.onkeydown=e=>{if(e.key==='Enter')send.onclick()};
- mic.onclick=()=>{if(cur){stopListening();return}curMic=mic;listen(t=>{st.textContent='Thỏ nghe: '+t}).then(res=>{if(res.none){st.textContent='Trang này chưa dùng được micro — bố mẹ gõ giúp bé nhé.';return}if(res.retry){st.textContent='Chạm 🎤 thêm lần nữa nhé!';return}if(!res.alts.length){st.textContent='Thỏ chưa nghe thấy, con nói to hơn nhé!';return}ask(res.alts[0])})};
+ mic.onclick=(a)=>{if(cur){stopListening();return}curMic=mic;listen(t=>{st.textContent='Thỏ nghe: '+t},{auto:a===true}).then(res=>{if(res.autofail){autoMic=null;st.textContent='Chạm 🎤 để nói nhé.';return}if(res.none){st.textContent='Trang này chưa dùng được micro — bố mẹ gõ giúp bé nhé.';return}if(res.retry){st.textContent='Chạm 🎤 thêm lần nữa nhé!';return}if(!res.alts.length){st.textContent='Thỏ chưa nghe thấy, con nói to hơn nhé!';return}ask(res.alts[0])})};
  const g1=txt('button','btn c','▶ Bắt đầu nói chuyện');g1.style.cssText='margin:10px auto;display:block';g1.onclick=()=>{g1.remove();ask(null)};box.appendChild(g1);say([V('Mình nói chuyện bằng tiếng Anh nhé! Con chạm nút Bắt đầu.')])};
 
 /* ---- Mẹo thi ---- */
@@ -1057,8 +1073,8 @@ SCREENS.settings=()=>{const b=frame('Cài đặt');const c=el('div','card form')
   list.sort((a,b)=>(/GB/i.test(b.lang)-/GB/i.test(a.lang))).forEach(v=>{const o=el('option');o.value=v.name;o.textContent=v.name+' ('+v.lang+')'+(/Natural|Online|Premium|Enhanced|Nâng cao|Cao cấp/i.test(v.name)?' ★ tự nhiên':'');s.appendChild(o)});s.value=cur0||(def?def.name:'')})}
  window.__fillVoices=fillVoices;fillVoices();
  if(!TTS)q('cWrap').style.display='none';
- q('sName').value=S.name;q('sAge').value=S.age;q('sLevel').value=S.level;pers.value=S.persona;q('sRate').value=String(S.rate);q('sExamRate').value=String(S.examRate);q('sPitch').value=String(S.pitch);q('sVoice').value=S.voice;q('sC').value=S.cVoice;q('sPath').value=String(S.path+1);q('sML').value=ML();q('sViRate').value=String(S.viRate||1.15);
- const read=()=>{S.name=q('sName').value.trim().slice(0,30)||'Lucy';S.age=q('sAge').value;S.level=q('sLevel').value;S.persona=pers.value;S.rate=+q('sRate').value;S.examRate=+q('sExamRate').value;S.pitch=+q('sPitch').value;S.voice=q('sVoice').value;S.cVoice=q('sC').value;S.enVoice=q('sEn').value;S.viVoice=q('sVi').value;S.mathLang=q('sML').value;S.viRate=+q('sViRate').value;S.path=Math.max(0,Math.min(NLESSON-1,(+q('sPath').value||1)-1));save()};
+ q('sName').value=S.name;q('sAge').value=S.age;q('sLevel').value=S.level;pers.value=S.persona;q('sRate').value=String(S.rate);q('sExamRate').value=String(S.examRate);q('sPitch').value=String(S.pitch);q('sVoice').value=S.voice;q('sC').value=S.cVoice;q('sPath').value=String(S.path+1);q('sML').value=ML();q('sHF').value=S.handsFree?'1':'0';q('sViRate').value=String(S.viRate||1.15);
+ const read=()=>{S.name=q('sName').value.trim().slice(0,30)||'Lucy';S.age=q('sAge').value;S.level=q('sLevel').value;S.persona=pers.value;S.rate=+q('sRate').value;S.examRate=+q('sExamRate').value;S.pitch=+q('sPitch').value;S.voice=q('sVoice').value;S.cVoice=q('sC').value;S.enVoice=q('sEn').value;S.viVoice=q('sVi').value;S.mathLang=q('sML').value;S.handsFree=q('sHF').value==='1';S.viRate=+q('sViRate').value;S.path=Math.max(0,Math.min(NLESSON-1,(+q('sPath').value||1)-1));save()};
  c.querySelectorAll('select,input').forEach(x=>x.onchange=read);
  q('sTestEn').onclick=()=>{read();EXAM=true;say([E('Hello. What is your name? How old are you?')]).then(()=>EXAM=false)};
  q('sTestVi').onclick=()=>{read();say([V(P().hello)])};

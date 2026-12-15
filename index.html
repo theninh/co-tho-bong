@@ -142,6 +142,7 @@ input.f,select.f{width:100%;font:inherit;font-size:16px;padding:12px;border-radi
 .secs{text-align:left;margin:10px 0}.secrow{display:grid;grid-template-columns:90px 1fr 48px;gap:8px;align-items:center;margin:6px 0;font-weight:800;font-size:14px}
 .num{font-weight:900;color:#2BB3A3}
 .hide{visibility:hidden}
+.start .pick{width:100%;max-width:420px}.start .hero .h1{font-size:22px}
 .hero.teal{background:var(--teal);box-shadow:0 6px 0 #1E8F82}.hero.teal .i{color:var(--teal)}
 .mq{font-size:22px;font-weight:900;color:#C2416B;line-height:1.3;margin-bottom:4px}.msub{font-size:14px}
 .mvis{margin:10px 0}.mnum{font-size:40px;font-weight:900;letter-spacing:2px}.mnum.seq{font-size:32px;word-spacing:6px}
@@ -440,11 +441,13 @@ const praiseLines=extra=>{const p=pick(P().praise);return[E(p[0]),V(p[1]),...(ex
 const fixLines=(stars,fix,model)=>[V((stars>=2?P().almost:P().wrong)+fix),...(model||[]),V(P().again)];
 
 /* ================= KHUNG ================= */
-function frame(title,{home=false}={}){
+function frame(title,{home=false,pick=false}={}){
  stopSpeaking();stopListening();EXAM=false;
  const app=$('#app');app.innerHTML='';app.className=home?'home':'';
  const top=el('div','top');
- const b=el('button','ibtn',home?'⚙️':'🏠');b.setAttribute('aria-label',home?'Cài đặt':'Về nhà');b.onclick=()=>go(home?'settings':'home');top.appendChild(b);
+ if(home||pick){const st=el('button','ibtn','⚙️');st.setAttribute('aria-label','Cài đặt');st.onclick=()=>go('settings');top.appendChild(st)}
+ if(home){const bk=el('button','ibtn','⬅');bk.setAttribute('aria-label','Chọn môn học');bk.title='Chọn Tiếng Anh hoặc Toán';bk.onclick=()=>go('pick');top.appendChild(bk)}
+ if(!home&&!pick){const hb=el('button','ibtn','🏠');hb.setAttribute('aria-label','Về trang môn học');hb.onclick=()=>go('home');top.appendChild(hb)}
  top.appendChild(txt('div','t',title));
  top.appendChild(el('div','stars','⭐ <span id="starCount">'+S.stars+'</span>'));
  app.appendChild(top);
@@ -686,7 +689,7 @@ function buildLesson(k){const {t,mini}=lessonInfo(k);if(mini)return buildExam(tr
 function startLesson(k){k=Math.max(0,Math.min(k,NLESSON-1));const info=lessonInfo(k);window.__last=()=>startLesson(k);
  session('Bài '+(k+1)+' · '+info.title,buildLesson(k),{exam:info.mini,done:pct=>{if(k>=S.path){S.path=k+1;save()}},onNext:k+1<NLESSON?()=>startLesson(k+1):null,again:()=>startLesson(k)})}
 
-const SCREENS={};function go(n,a){(SCREENS[n]||SCREENS.home)(a)}
+const SCREENS={};function go(n,a){if(n==='home'&&S.subject==='math')n='math';(SCREENS[n]||SCREENS.eng)(a)}
 /* ================= DẠNG BÀI THÊM (theo trường) ================= */
 const REPW=[['school','🏫','trường học'],['ruler','📏','thước kẻ'],['hand','✋','bàn tay'],['number','🔢','con số'],['colour','🎨','màu sắc'],['pencil','✏️','bút chì'],['book','📖','quyển sách'],['teacher','🧑‍🏫','cô giáo'],['window','🪟','cửa sổ'],['door','🚪','cái cửa'],['table','🍽️','cái bàn'],['friend','🧒','bạn bè'],['umbrella','☂️','cái ô'],['rabbit','🐰','con thỏ'],['elephant','🐘','con voi'],['banana','🍌','quả chuối'],['orange','🍊','quả cam'],['family','👪','gia đình']];
 const REPS=[['Take out your pencil, please.','Con lấy bút chì ra nhé.'],['Open your book, please.','Con mở sách ra nhé.'],['Close your book.','Gấp sách lại.'],['Stand up, please.','Con đứng lên nhé.'],['Sit down, please.','Con ngồi xuống nhé.'],['Put up your hand.','Giơ tay lên.'],['Look at the board.','Nhìn lên bảng.'],['Listen to me, please.','Nghe cô nói nhé.'],['Touch your nose.','Chạm vào mũi.'],['Clap your hands.','Vỗ tay.'],['Show me something red.','Chỉ cho cô một thứ màu đỏ.'],['Give me the blue pen, please.','Đưa cô cái bút xanh nhé.'],['I like my school.','Con thích trường của con.'],['This is my teacher.','Đây là cô giáo của con.'],['Good morning, teacher!','Chào buổi sáng cô ạ!'],['My name is {name}.','Con tên là {name}.']];
@@ -846,7 +849,7 @@ dtd:{name:'Đoàn Thị Điểm',icon:'🌸',info:'Đoàn Thị Điểm kiểm t
 victoria:{name:'Victoria Thăng Long',icon:'🗽',info:'Victoria Thăng Long có hoạt động <b>Vui học Toán</b>, <b>phỏng vấn Toán</b> trong kỳ học bổng, và phỏng vấn IQ – EQ khi vào lớp 1.',rounds:[['Vui học Toán',['mcount','madd','msub','mword','gshape']],['Tư duy (IQ)',['tlogic','todd','tpattern','gday','gclock']]]}};
 function startMathSchool(id){const sc=MSCHOOLS[id];const its=[];sc.rounds.forEach(([l,ts])=>shuffle(ts).forEach(t=>{const it=make(t);it.sec=l;its.push(it)}));session('Toán – '+sc.name,its,{exam:true,again:()=>startMathSchool(id)})}
 function langBar(onChange){const bar=el('div','chips');[['vi','🇻🇳 Toán tiếng Việt'],['en','🇬🇧 Math in English']].forEach(([k,l])=>{const c=txt('button','chip'+(ML()===k?' on':''),l);c.onclick=()=>{S.mathLang=k;save();onChange()};bar.appendChild(c)});return bar}
-SCREENS.math=()=>{const b=frame('Toán');b.appendChild(langBar(()=>go('math')));
+SCREENS.math=()=>{US=false;S.subject='math';save();const b=frame('Toán',{home:true});b.appendChild(langBar(()=>go('math')));
  const k=Math.min(S.mpath||0,NMLESSON-1);const info=mLessonInfo(k);
  const hero=el('button','hero teal');hero.innerHTML='<span class="i">▶</span><div><div class="h1"></div><small></small><div class="bar"><i style="width:'+Math.round((S.mpath||0)/NMLESSON*100)+'%"></i></div></div>';
  hero.querySelector('.h1').textContent='Học tiếp Toán: Bài '+(k+1);hero.querySelector('small').textContent=info.title+' · đã xong '+(S.mpath||0)+'/'+NMLESSON+' bài';hero.onclick=()=>startMathLesson(k);b.appendChild(hero);
@@ -865,15 +868,14 @@ SCREENS.mschool=(id)=>{const sc=MSCHOOLS[id];const b=frame('Toán – '+sc.name)
 
 /* ================= MÀN HÌNH ================= */
 
-SCREENS.home=()=>{US=false;
- const b=frame('Cô Thỏ Bông',{home:true});
+SCREENS.home=SCREENS.eng=()=>{US=false;S.subject='eng';save();
+ const b=frame('Tiếng Anh',{home:true});
  const k=Math.min(S.path,NLESSON-1);const info=lessonInfo(k);
  const hero=el('button','hero');hero.innerHTML='<span class="i">▶</span><div><div class="h1"></div><small></small><div class="bar"><i style="width:'+Math.round(S.path/NLESSON*100)+'%"></i></div></div>';
  hero.querySelector('.h1').textContent='Học tiếp tiếng Anh: Bài '+(k+1);hero.querySelector('small').textContent=(info.mini?'🏆 ':TOPICS[k%TOPICS.length].icon+' ')+info.title+' · đã xong '+S.path+'/'+NLESSON+' bài';
  hero.onclick=()=>startLesson(k);b.appendChild(hero);
- const mk=Math.min(S.mpath||0,NMLESSON-1);const mh=el('button','hero teal');mh.innerHTML='<span class="i">▶</span><div><div class="h1"></div><small></small><div class="bar"><i style="width:'+Math.round((S.mpath||0)/NMLESSON*100)+'%"></i></div></div>';mh.querySelector('.h1').textContent='Học tiếp Toán: Bài '+(mk+1);mh.querySelector('small').textContent='🔢 '+mLessonInfo(mk).title+' · '+(ML()==='en'?'Math in English':'Toán tiếng Việt');mh.onclick=()=>startMathLesson(mk);b.appendChild(mh);
  const tiles=el('div','tiles');
- [['math','🔢','Toán','Việt hoặc Anh, đề theo trường','c3'],['exam','🏆','Luyện thi tiếng Anh','Đề ngẫu nhiên, chữa ngay','c6'],['map','🗺️','Lộ trình','Xem các bài học','c5'],['vocab','📚','Từ vựng','9 chủ đề Starters','c3'],['abc','🔤','Chữ cái ABC','Âm & cách đọc','c2'],['chat','💬','Trò chuyện','Nói tự do với Thỏ','c4'],['tips','💡','Mẹo thi','Cho bố mẹ và bé','c1']]
+ [['exam','🏆','Luyện thi','Đề ngẫu nhiên, chữa ngay','c6'],['map','🗺️','Lộ trình','Xem các bài học','c5'],['vocab','📚','Từ vựng','9 chủ đề Starters','c3'],['abc','🔤','Chữ cái ABC','Âm & cách đọc','c2'],['chat','💬','Trò chuyện','Nói tự do với Thỏ','c4'],['tips','💡','Mẹo thi','Cho bố mẹ và bé','c1']]
  .forEach(([k2,i,n,s,c])=>{const t=el('button','tile '+c,'<span class="i">'+i+'</span>'+n+'<small>'+s+'</small>');t.onclick=()=>go(k2);tiles.appendChild(t)});
  b.appendChild(tiles);
  say([E('Hello, {name}!'),V(P().hello+' Con chạm nút Học tiếp nhé!')]);
@@ -977,10 +979,15 @@ kite:'<svg class="shape" viewBox="0 0 170 150"><path class="f" d="M85 6 L135 56 
 ball:'<svg class="shape" viewBox="0 0 170 130"><circle class="f" cx="85" cy="65" r="56"/><path d="M34 52 Q85 80 136 52" fill="none" stroke="#3A2E39" stroke-width="3"/></svg>'};
 
 
+SCREENS.pick=()=>{const b=frame('Cô Thỏ Bông',{pick:true});b.appendChild(pickButtons(()=>{}));say([E('Hello, {name}!'),V('Hôm nay con muốn học gì? Tiếng Anh hay Toán?')])};
+function pickButtons(before){const w=el('div','pick');
+ const e=el('button','hero');e.innerHTML='<span class="i">📖</span><div><div class="h1">Học tiếng Anh</div><small></small></div>';e.querySelector('small').textContent='Bài '+(Math.min(S.path,NLESSON-1)+1)+' · '+S.path+'/'+NLESSON+' bài đã xong';e.onclick=()=>{before();S.subject='eng';save();go('home')};
+ const m=el('button','hero teal');m.innerHTML='<span class="i">🔢</span><div><div class="h1">Học Toán</div><small></small></div>';m.querySelector('small').textContent='Bài '+(Math.min(S.mpath||0,NMLESSON-1)+1)+' · '+(ML()==='en'?'Math in English':'Toán tiếng Việt');m.onclick=()=>{before();S.subject='math';save();go('math')};
+ w.append(e,m);return w}
 /* ================= KHỞI ĐỘNG ================= */
 (function(){const s=el('div','start');s.appendChild($('#bunnyTpl').content.cloneNode(true));const sv=s.querySelector('svg');sv.removeAttribute('id');sv.style.width='170px';
- s.appendChild(txt('h1','','Cô Thỏ Bông'));s.appendChild(txt('p','','Luyện tiếng Anh thi vào lớp 1 🥕'));
- const b=txt('button','btn c','▶ Bắt đầu học');b.style.cssText='font-size:22px;padding:16px 30px';b.onclick=()=>{s.remove();go('home')};s.appendChild(b);document.body.appendChild(s)})();
+ s.appendChild(txt('h1','','Cô Thỏ Bông'));s.appendChild(txt('p','','Luyện thi vào lớp 1: Tiếng Anh & Toán 🥕'));
+ s.appendChild(pickButtons(()=>s.remove()));document.body.appendChild(s)})();
 
 </script>
 </body>

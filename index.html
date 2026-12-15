@@ -190,13 +190,14 @@ input.f,select.f{width:100%;font:inherit;font-size:16px;padding:12px;border-radi
 <label class="f">Tính cách cô Thỏ</label><select class="f" id="sPers"></select>
 <label class="f">Giọng tiếng Anh (giọng Anh-Anh giống đề Cambridge)</label><select class="f" id="sEn"></select>
 <label class="f">Giọng tiếng Việt</label><select class="f" id="sVi"></select>
+<label class="f">Tốc độ đọc tiếng Việt</label><select class="f" id="sViRate"><option value="1">Chậm rãi</option><option value="1.15">Vừa, tự nhiên (khuyên dùng)</option><option value="1.3">Nhanh</option><option value="1.45">Rất nhanh</option></select>
 <div id="cWrap"><label class="f">Nguồn giọng</label><select class="f" id="sVoice"><option value="auto">Giọng Claude (khi mở trong Claude)</option><option value="device">Giọng có sẵn trên máy (chọn ở trên)</option></select>
 <label class="f">Giọng Claude</label><select class="f" id="sC"><option value="buttery">Buttery</option><option value="airy">Airy</option><option value="glassy">Glassy</option><option value="rounded">Rounded</option></select></div>
 <label class="f">Tốc độ khi học</label><select class="f" id="sRate"><option value="0.75">Chậm</option><option value="0.9">Vừa</option><option value="1">Bình thường</option></select>
 <label class="f">Tốc độ khi thi (giám khảo)</label><select class="f" id="sExamRate"><option value="0.9">Hơi chậm</option><option value="1">Như thi thật</option><option value="1.1">Nhanh</option></select>
 <label class="f">Cao độ giọng</label><select class="f" id="sPitch"><option value="1">Người lớn (chuẩn)</option><option value="1.2">Vui nhộn, cao hơn</option></select>
 <div class="row"><button class="btn y" id="sTestEn">🔊 Thử giọng giám khảo</button><button class="btn" id="sTestVi">🔊 Thử giọng Việt</button><button class="btn" id="sReset">Xoá tiến độ</button></div>
-<div class="note">Thay đổi được lưu ngay trên máy này. Trên iPhone, có thể tải thêm giọng hay hơn ở Cài đặt › Trợ năng › Nội dung được đọc › Giọng nói (ví dụ: English UK – Daniel, Tiếng Việt – Linh).</div></template>
+<div class="note">Thay đổi được lưu ngay trên máy này. Trên iPhone, có thể tải thêm giọng hay hơn ở Cài đặt › Trợ năng › Nội dung được đọc › Giọng nói (ví dụ: English UK – Daniel, Tiếng Việt – Linh bản <b>Nâng cao</b>). Trên máy Mac: Cài đặt hệ thống › Trợ năng › Nội dung được đọc › Giọng hệ thống › Quản lý giọng nói › Tiếng Việt › Linh (Nâng cao). Trên máy tính, mở bằng <b>Microsoft Edge</b> sẽ có giọng Việt tự nhiên nhất (HoaiMy Online). Chọn giọng có dấu ★.</div></template>
 <script>
 const TOPICS=[
 {id:'animals',name:'Con vật',icon:'🐾',c:'c5',words:[
@@ -307,9 +308,9 @@ const PHRASES=[
 
 /* ================= TRẠNG THÁI ================= */
 const KEY='thoBong_v1';
-let S={stars:0,name:'Lucy',age:'five',rate:.9,examRate:1,pitch:1,persona:'easy',level:'mid',voice:'auto',enVoice:'',viVoice:'',cVoice:'buttery',learned:{},path:0,mistakes:{}};
+let S={stars:0,name:'Lucy',age:'five',rate:.9,examRate:1,pitch:1,persona:'easy',level:'mid',voice:'auto',enVoice:'',viVoice:'',cVoice:'buttery',viRate:1.15,learned:{},path:0,mistakes:{}};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
-if(S.rate===.85)S.rate=.9;if(S.name==='Na')S.name='Lucy';
+if(S.rate===.85)S.rate=.9;if(S.name==='Na')S.name='Lucy';if(!S.viRate)S.viRate=1.15;
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
 const fill=s=>String(s).replace(/\{name\}/g,S.name||'Lucy').replace(/\{age\}/g,S.age||'five');
 
@@ -376,7 +377,7 @@ async function say(lines){
  const id=++sayId;lines=lines.filter(x=>x&&x.t);lastLines=lines;showBubble(lines);setTalking(true);
  try{
   if(TTS&&S.voice!=='device'){
-   try{await TTS.speak(lines.map(x=>({text:x.t,language:x.l==='vi'?'vi':'en',voice:S.cVoice||'buttery',rate:x.l==='en'?enRate(x):(x.rate||1)})));return}
+   try{await TTS.speak(lines.map(x=>({text:x.t,language:x.l==='vi'?'vi':'en',voice:S.cVoice||'buttery',rate:x.l==='en'?enRate(x):(x.rate||S.viRate||1.15)})));return}
    catch(e){if(id!==sayId)return;const c=e&&e.code;if(c==='viewer_stopped')return;if(c==='not_granted')TTS=null}}
   if(id!==sayId)return;await webSay(lines);
  }finally{if(id===sayId)setTalking(false)}}
@@ -385,10 +386,10 @@ function enVoice(){const vs=allVoices();const v=vs.find(v=>v.name===S.enVoice);i
  for(const re of [/Daniel/,/Google UK English Female/,/Serena/,/Kate/,/Sonia|Libby|Ryan|Hazel/,/Samantha/,/Google US English/,/Aria|Jenny|Zira/])
   {const f=vs.find(v=>re.test(v.name)&&/^en/i.test(v.lang));if(f)return f}
  return vs.find(v=>/en[-_]GB/i.test(v.lang))||vs.find(v=>/en[-_]US/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang))}
-function viVoice(){const vs=allVoices();return vs.find(v=>v.name===S.viVoice)||vs.find(v=>/^vi/i.test(v.lang)&&/Linh|HoaiMy|Google/i.test(v.name))||vs.find(v=>/^vi/i.test(v.lang))}
+function viVoice(){const vs=allVoices().filter(v=>/^vi/i.test(v.lang));const c=vs.find(v=>v.name===S.viVoice);if(c)return c;for(const re of [/Natural|Online/i,/Premium|Enhanced|Nâng cao|Cao cấp/i,/Google/i,/HoaiMy|NamMinh/i,/Linh/i]){const f=vs.find(v=>re.test(v.name));if(f)return f}return vs[0]}
 function webSay(lines){return new Promise(res=>{if(!('speechSynthesis' in window))return res();try{speechSynthesis.cancel()}catch(e){}
  const n=lines.length;if(!n)return res();const safety=setTimeout(res,3000+lines.reduce((a,x)=>a+x.t.length*110,0));
- lines.forEach((x,i)=>{const u=new SpeechSynthesisUtterance(x.t);const vi=x.l==='vi';const v=vi?viVoice():enVoice();u.lang=v?v.lang:(vi?'vi-VN':'en-GB');if(v)u.voice=v;u.rate=vi?(x.rate||1):enRate(x);u.pitch=S.pitch||1;if(i===n-1)u.onend=u.onerror=()=>{clearTimeout(safety);res()};speechSynthesis.speak(u)})})}
+ lines.forEach((x,i)=>{const u=new SpeechSynthesisUtterance(x.t);const vi=x.l==='vi';const v=vi?viVoice():enVoice();u.lang=v?v.lang:(vi?'vi-VN':'en-GB');if(v)u.voice=v;u.rate=vi?(x.rate||S.viRate||1.15):enRate(x);u.pitch=vi?1:(S.pitch||1);if(i===n-1)u.onend=u.onerror=()=>{clearTimeout(safety);res()};speechSynthesis.speak(u)})})}
 try{allVoices();speechSynthesis.onvoiceschanged=()=>{const f=window.__fillVoices;f&&f()}}catch(e){}
 
 /* ================= NGHE BÉ NÓI (tự dừng khi im lặng / chạm để dừng) ================= */
@@ -754,11 +755,11 @@ SCREENS.settings=()=>{const b=frame('Cài đặt');const c=el('div','card form')
  const pers=q('sPers');Object.entries(PERS).forEach(([k,v])=>{const o=el('option');o.value=k;o.textContent=v.name;pers.appendChild(o)});
  function fillVoices(){const vs=allVoices();[['sEn',/^en/i,S.enVoice,enVoice()],['sVi',/^vi/i,S.viVoice,viVoice()]].forEach(([id,re,cur0,def])=>{const s=q(id);if(!s)return;s.innerHTML='';
   const list=vs.filter(v=>re.test(v.lang));if(!list.length){const o=el('option');o.value='';o.textContent='(máy chưa có giọng này)';s.appendChild(o);return}
-  list.sort((a,b)=>(/GB/i.test(b.lang)-/GB/i.test(a.lang))).forEach(v=>{const o=el('option');o.value=v.name;o.textContent=v.name+' ('+v.lang+')';s.appendChild(o)});s.value=cur0||(def?def.name:'')})}
+  list.sort((a,b)=>(/GB/i.test(b.lang)-/GB/i.test(a.lang))).forEach(v=>{const o=el('option');o.value=v.name;o.textContent=v.name+' ('+v.lang+')'+(/Natural|Online|Premium|Enhanced|Nâng cao|Cao cấp/i.test(v.name)?' ★ tự nhiên':'');s.appendChild(o)});s.value=cur0||(def?def.name:'')})}
  window.__fillVoices=fillVoices;fillVoices();
  if(!TTS)q('cWrap').style.display='none';
- q('sName').value=S.name;q('sAge').value=S.age;q('sLevel').value=S.level;pers.value=S.persona;q('sRate').value=String(S.rate);q('sExamRate').value=String(S.examRate);q('sPitch').value=String(S.pitch);q('sVoice').value=S.voice;q('sC').value=S.cVoice;q('sPath').value=String(S.path+1);
- const read=()=>{S.name=q('sName').value.trim().slice(0,30)||'Lucy';S.age=q('sAge').value;S.level=q('sLevel').value;S.persona=pers.value;S.rate=+q('sRate').value;S.examRate=+q('sExamRate').value;S.pitch=+q('sPitch').value;S.voice=q('sVoice').value;S.cVoice=q('sC').value;S.enVoice=q('sEn').value;S.viVoice=q('sVi').value;S.path=Math.max(0,Math.min(NLESSON-1,(+q('sPath').value||1)-1));save()};
+ q('sName').value=S.name;q('sAge').value=S.age;q('sLevel').value=S.level;pers.value=S.persona;q('sRate').value=String(S.rate);q('sExamRate').value=String(S.examRate);q('sPitch').value=String(S.pitch);q('sVoice').value=S.voice;q('sC').value=S.cVoice;q('sPath').value=String(S.path+1);q('sViRate').value=String(S.viRate||1.15);
+ const read=()=>{S.name=q('sName').value.trim().slice(0,30)||'Lucy';S.age=q('sAge').value;S.level=q('sLevel').value;S.persona=pers.value;S.rate=+q('sRate').value;S.examRate=+q('sExamRate').value;S.pitch=+q('sPitch').value;S.voice=q('sVoice').value;S.cVoice=q('sC').value;S.enVoice=q('sEn').value;S.viVoice=q('sVi').value;S.viRate=+q('sViRate').value;S.path=Math.max(0,Math.min(NLESSON-1,(+q('sPath').value||1)-1));save()};
  c.querySelectorAll('select,input').forEach(x=>x.onchange=read);
  q('sTestEn').onclick=()=>{read();EXAM=true;say([E('Hello. What is your name? How old are you?')]).then(()=>EXAM=false)};
  q('sTestVi').onclick=()=>{read();say([V(P().hello)])};

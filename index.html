@@ -307,11 +307,11 @@ const PHRASES=[
 
 /* ================= TRẠNG THÁI ================= */
 const KEY='thoBong_v1';
-let S={stars:0,name:'Na',age:'five',rate:.9,examRate:1,pitch:1,persona:'easy',level:'mid',voice:'auto',enVoice:'',viVoice:'',cVoice:'buttery',learned:{},path:0,mistakes:{}};
+let S={stars:0,name:'Lucy',age:'five',rate:.9,examRate:1,pitch:1,persona:'easy',level:'mid',voice:'auto',enVoice:'',viVoice:'',cVoice:'buttery',learned:{},path:0,mistakes:{}};
 try{Object.assign(S,JSON.parse(localStorage.getItem(KEY)||'{}'))}catch(e){}
-if(S.rate===.85)S.rate=.9;
+if(S.rate===.85)S.rate=.9;if(S.name==='Na')S.name='Lucy';
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}}
-const fill=s=>String(s).replace(/\{name\}/g,S.name||'Na').replace(/\{age\}/g,S.age||'five');
+const fill=s=>String(s).replace(/\{name\}/g,S.name||'Lucy').replace(/\{age\}/g,S.age||'five');
 
 /* ================= TÍNH CÁCH CÔ THỎ ================= */
 const PERS={
@@ -758,7 +758,7 @@ SCREENS.settings=()=>{const b=frame('Cài đặt');const c=el('div','card form')
  window.__fillVoices=fillVoices;fillVoices();
  if(!TTS)q('cWrap').style.display='none';
  q('sName').value=S.name;q('sAge').value=S.age;q('sLevel').value=S.level;pers.value=S.persona;q('sRate').value=String(S.rate);q('sExamRate').value=String(S.examRate);q('sPitch').value=String(S.pitch);q('sVoice').value=S.voice;q('sC').value=S.cVoice;q('sPath').value=String(S.path+1);
- const read=()=>{S.name=q('sName').value.trim().slice(0,30)||'Na';S.age=q('sAge').value;S.level=q('sLevel').value;S.persona=pers.value;S.rate=+q('sRate').value;S.examRate=+q('sExamRate').value;S.pitch=+q('sPitch').value;S.voice=q('sVoice').value;S.cVoice=q('sC').value;S.enVoice=q('sEn').value;S.viVoice=q('sVi').value;S.path=Math.max(0,Math.min(NLESSON-1,(+q('sPath').value||1)-1));save()};
+ const read=()=>{S.name=q('sName').value.trim().slice(0,30)||'Lucy';S.age=q('sAge').value;S.level=q('sLevel').value;S.persona=pers.value;S.rate=+q('sRate').value;S.examRate=+q('sExamRate').value;S.pitch=+q('sPitch').value;S.voice=q('sVoice').value;S.cVoice=q('sC').value;S.enVoice=q('sEn').value;S.viVoice=q('sVi').value;S.path=Math.max(0,Math.min(NLESSON-1,(+q('sPath').value||1)-1));save()};
  c.querySelectorAll('select,input').forEach(x=>x.onchange=read);
  q('sTestEn').onclick=()=>{read();EXAM=true;say([E('Hello. What is your name? How old are you?')]).then(()=>EXAM=false)};
  q('sTestVi').onclick=()=>{read();say([V(P().hello)])};

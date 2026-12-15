@@ -141,6 +141,7 @@ input.f,select.f{width:100%;font:inherit;font-size:16px;padding:12px;border-radi
 .sech{font-size:15px;margin:18px 0 8px}
 .secs{text-align:left;margin:10px 0}.secrow{display:grid;grid-template-columns:90px 1fr 48px;gap:8px;align-items:center;margin:6px 0;font-weight:800;font-size:14px}
 .num{font-weight:900;color:#2BB3A3}
+.hide{visibility:hidden}
 .mic.busy{background:#bbb;box-shadow:0 6px 0 #999}
 .form{text-align:left}.form .row{justify-content:flex-start}
 .micw{display:flex;flex-direction:column;align-items:center}
@@ -382,7 +383,7 @@ async function say(lines){
   if(id!==sayId)return;await webSay(lines);
  }finally{if(id===sayId)setTalking(false)}}
 function allVoices(){try{return speechSynthesis.getVoices()||[]}catch(e){return[]}}
-function enVoice(){const vs=allVoices();const v=vs.find(v=>v.name===S.enVoice);if(v)return v;
+function enVoice(){const vs=allVoices();if(typeof US!=='undefined'&&US){const u=vs.find(v=>/Samantha|Google US English|Aria|Jenny|Ava|Allison/.test(v.name)&&/en[-_]US/i.test(v.lang))||vs.find(v=>/en[-_]US/i.test(v.lang));if(u)return u}const v=vs.find(v=>v.name===S.enVoice);if(v)return v;
  for(const re of [/Daniel/,/Google UK English Female/,/Serena/,/Kate/,/Sonia|Libby|Ryan|Hazel/,/Samantha/,/Google US English/,/Aria|Jenny|Zira/])
   {const f=vs.find(v=>re.test(v.name)&&/^en/i.test(v.lang));if(f)return f}
  return vs.find(v=>/en[-_]GB/i.test(v.lang))||vs.find(v=>/en[-_]US/i.test(v.lang))||vs.find(v=>/^en/i.test(v.lang))}
@@ -398,14 +399,14 @@ let nativeOK=!!SR,cur=null,dictSess=null,curMic=null;
 function setMic(state){if(!curMic)return;curMic.classList.toggle('on',state==='on');curMic.classList.toggle('busy',state==='busy');curMic.textContent=state==='on'?'⏹':state==='busy'?'⏳':'🎤';
  const l=curMic.parentNode.querySelector('.miclbl');if(l)l.textContent=state==='on'?'Đang nghe… nói xong Thỏ tự dừng (hoặc chạm ⏹)':state==='busy'?'Thỏ đang chấm…':'Chạm 🎤 rồi nói'}
 function stopListening(){if(cur){try{cur.stop()}catch(e){}}}
-function listen(onHeard){return new Promise(resolve=>{
+function listen(onHeard,lo){const LONG=!!(lo&&lo.long);return new Promise(resolve=>{
  stopSpeaking();
  let done=false,alts=[],partial='',impl=null,silence=null,noSpeech=null,maxT=null,spoke=false;
  const finish=extra=>{if(done)return;done=true;[silence,noSpeech,maxT].forEach(clearTimeout);cur=null;dictSess=null;try{impl&&impl.abort&&impl.abort()}catch(e){}setMic('idle');
   resolve(extra||{alts:alts.length?alts:(partial?[partial]:[])})};
  const stopNow=()=>{if(done)return;setMic('busy');try{impl&&impl.stop&&impl.stop()}catch(e){}setTimeout(()=>finish(),1300)};
- const heard=t=>{partial=t.trim();if(partial){spoke=true;clearTimeout(noSpeech);onHeard&&onHeard(partial)}clearTimeout(silence);silence=setTimeout(stopNow,1500)};
- noSpeech=setTimeout(()=>{if(!spoke)stopNow()},7000);maxT=setTimeout(stopNow,12000);
+ const heard=t=>{partial=t.trim();if(partial){spoke=true;clearTimeout(noSpeech);onHeard&&onHeard(partial)}clearTimeout(silence);silence=setTimeout(stopNow,LONG?2600:1500)};
+ noSpeech=setTimeout(()=>{if(!spoke)stopNow()},7000);maxT=setTimeout(stopNow,LONG?30000:12000);
  cur={stop:stopNow};
  if(nativeOK){try{const r=new SR();impl=r;r.lang='en-US';r.interimResults=true;r.maxAlternatives=5;r.continuous=true;
    r.onresult=e=>{const fin=[];let inter='';for(let i=0;i<e.results.length;i++){const q=e.results[i];if(q.isFinal)fin.push(q);else inter+=q[0].transcript+' '}
@@ -458,7 +459,7 @@ function speakBox(parent,cfg){
  mic.onclick=()=>{
   if(cur){stopListening();return}
   curMic=mic;heard.textContent='';
-  listen(showHeard).then(res=>{
+  listen(showHeard,{long:cfg.long}).then(res=>{
    if(res.none){pg.classList.add('show');heard.textContent='Trang này chưa dùng được micro. Bố mẹ chấm giúp ở dưới nhé.';return}
    if(res.retry){heard.textContent='Chạm 🎤 thêm một lần nữa nhé!';return}
    if(!res.alts.length){empty++;heard.textContent='Thỏ chưa nghe thấy gì…';say([V('Thỏ chưa nghe thấy con nói. Con chạm micro rồi nói to hơn nhé!')]);if(empty>=2)pg.classList.add('show');return}
@@ -664,18 +665,77 @@ function lessonInfo(k){const t=TOPICS[k%TOPICS.length];const mini=k%5===4;return
 function buildLesson(k){const {t,mini}=lessonInfo(k);if(mini)return buildExam(true);
  const lv=S.level;const o={topic:t.id};const its=[];
  const nWord=lv==='begin'?4:lv==='mid'?2:1;for(let j=0;j<nWord;j++)its.push(make('sword',o));
- its.push(make('lpick',o));its.push(make(pick(['lprep','lcount','lspell','lnum','lage','lpaint'])));if(lv!=='begin')its.push(make(pick(['lprep','lspell','lpaint','lage'])));
+ its.push(make('lpick',o));its.push(make(pick(['lprep','lcount','lspell','lnum','lage','lpaint','lcmd'])));if(lv!=='begin')its.push(make(pick(['lprep','lspell','lpaint','lage'])));
  its.push(make('rspell',o));its.push(make('ryesno',o));its.push(make('rread',o));
  its.push(make(t.id==='numbers'?'scount':t.id==='colours'?'scol':'swhat',o));
- const sp=shuffle(['swhere','scount','sabout','scol','swhat']);for(let j=0;j<(lv==='begin'?1:lv==='mid'?2:3);j++)its.push(make(sp[j]));
+ const sp=shuffle(['swhere','scount','sabout','scol','swhat','srepeat','sintro','sviet','sstory']);for(let j=0;j<(lv==='begin'?1:lv==='mid'?2:3);j++)its.push(make(sp[j]));
  weakTypes().slice(0,2).forEach(w=>{const r=make(w);r.retry=true;r.name='Ôn dạng hay sai · '+r.name;its.push(r)});
  return its}
 function startLesson(k){k=Math.max(0,Math.min(k,NLESSON-1));const info=lessonInfo(k);window.__last=()=>startLesson(k);
  session('Bài '+(k+1)+' · '+info.title,buildLesson(k),{exam:info.mini,done:pct=>{if(k>=S.path){S.path=k+1;save()}},onNext:k+1<NLESSON?()=>startLesson(k+1):null,again:()=>startLesson(k)})}
 
-/* ================= MÀN HÌNH ================= */
 const SCREENS={};function go(n,a){(SCREENS[n]||SCREENS.home)(a)}
-SCREENS.home=()=>{
+/* ================= DẠNG BÀI THÊM (theo trường) ================= */
+const REPW=[['school','🏫','trường học'],['ruler','📏','thước kẻ'],['hand','✋','bàn tay'],['number','🔢','con số'],['colour','🎨','màu sắc'],['pencil','✏️','bút chì'],['book','📖','quyển sách'],['teacher','🧑‍🏫','cô giáo'],['window','🪟','cửa sổ'],['door','🚪','cái cửa'],['table','🍽️','cái bàn'],['friend','🧒','bạn bè'],['umbrella','☂️','cái ô'],['rabbit','🐰','con thỏ'],['elephant','🐘','con voi'],['banana','🍌','quả chuối'],['orange','🍊','quả cam'],['family','👪','gia đình']];
+const REPS=[['Take out your pencil, please.','Con lấy bút chì ra nhé.'],['Open your book, please.','Con mở sách ra nhé.'],['Close your book.','Gấp sách lại.'],['Stand up, please.','Con đứng lên nhé.'],['Sit down, please.','Con ngồi xuống nhé.'],['Put up your hand.','Giơ tay lên.'],['Look at the board.','Nhìn lên bảng.'],['Listen to me, please.','Nghe cô nói nhé.'],['Touch your nose.','Chạm vào mũi.'],['Clap your hands.','Vỗ tay.'],['Show me something red.','Chỉ cho cô một thứ màu đỏ.'],['Give me the blue pen, please.','Đưa cô cái bút xanh nhé.'],['I like my school.','Con thích trường của con.'],['This is my teacher.','Đây là cô giáo của con.'],['Good morning, teacher!','Chào buổi sáng cô ạ!'],['My name is {name}.','Con tên là {name}.']];
+const CMDS=[['Clap your hands.','👏','vỗ tay'],['Wave goodbye.','👋','vẫy tay chào'],['Touch your nose.','👃','chạm vào mũi'],['Touch your ears.','👂','chạm vào tai'],['Open your book.','📖','mở sách'],['Point to the door.','🚪','chỉ vào cái cửa'],['Stand up.','🧍','đứng lên'],['Sit down.','🪑','ngồi xuống'],['Draw a circle.','⭕','vẽ hình tròn'],['Jump!','🦘','nhảy lên'],['Brush your teeth.','🪥','đánh răng'],['Show me your eyes.','👀','chỉ vào mắt'],['Write your name.','✍️','viết tên'],['Kick the ball.','⚽','đá bóng']];
+function coverGrade(words,spans,tt){let hit=0;const miss=[];words.forEach((w,i)=>{const k=w.replace(/[^A-Za-z']/g,'');const ok=!k||k===S.name||hasWord(tt,k)||hasWord(tt,norm(k));if(spans&&spans[i])spans[i].className=ok?'ok':'no';if(ok)hit++;else miss.push(k)});return{r:hit/words.length,miss}}
+Object.assign(GEN,{
+srepeat:{sec:'Nói',name:'Nghe & nhắc lại',make:()=>{const isS=Math.random()<.5;const it=isS?pick(REPS):pick(REPW);const s=fill(it[0]);const vi=fill(isS?it[1]:it[2]);
+ return{run:(area,report,ctx)=>{const card=el('div','card');card.appendChild(txt('div','big',isS?'👂':'👂 '+it[1]));card.appendChild(txt('div','mean','Nghe cô đọc thật kỹ rồi nhắc lại'));
+  const sent=el('div','sent hide');sent.style.fontSize='24px';const words=s.split(' ');words.forEach(w=>sent.appendChild(txt('span','',w)));card.appendChild(sent);const spans=[...sent.children];
+  const vm=txt('div','mean hide',vi);card.appendChild(vm);
+  const reveal=()=>{sent.classList.remove('hide');vm.classList.remove('hide')};
+  if(!ctx.exam){const h=el('button','btn sm','👀 Hiện chữ');h.onclick=reveal;card.appendChild(h)}
+  speakBox(card,{model:()=>[E(s)],report,grade:tt=>{const g=coverGrade(words,spans,tt);reveal();return g.r>=.85?{stars:3}:{stars:g.r>=.5?2:1,fix:'con nhắc chưa đủ'+(g.miss.length?' chữ "'+g.miss.slice(0,2).join('", "')+'"':'')+'. Nghe lại nhé:'}}});
+  area.appendChild(card);say([V('Nghe cô đọc rồi nhắc lại nhé.'),E(s),E(s,.85)])}}}},
+lcmd:{sec:'Nghe',name:'Nghe lệnh – chọn hành động',make:()=>{const c=shuffle(CMDS).slice(0,3);
+ return{run:(a,r,c2)=>choice(a,c2,r,{intro:'👂 Cô bảo làm gì? Chạm vào hình đúng',lines:()=>[E(c[0][0]),E(c[0][0])],vi:'"'+c[0][0]+'" nghĩa là '+c[0][2]+'.',opts:c.map((x,i)=>({e:x[1],ok:i===0})),render:(o,b)=>b.textContent=o.e})}}},
+sviet:{sec:'Nói',name:'Tiếng Việt → tiếng Anh',make:o=>{const t=topicFor(o)||pick(TOPICS.filter(x=>x.id!=='numbers'));const [w,e,vi,tip]=pick(t.words);
+ return{run:(area,report)=>{const card=el('div','card');card.appendChild(el('div','big',/^\d+$/.test(e)?'<span class="num">'+e+'</span>':e));const q=txt('div','word',vi[0].toUpperCase()+vi.slice(1)+' tiếng Anh là gì?');q.style.fontSize='24px';card.appendChild(q);
+  speakBox(card,{model:()=>[E(w)],noModel:true,report,grade:tt=>hasWord(tt,w)?{stars:3}:{stars:1,fix:vi+' tiếng Anh là "'+w+'". '+tip}});
+  area.appendChild(card);say([V(vi[0].toUpperCase()+vi.slice(1)+' tiếng Anh là gì?')])}}}},
+sintro:{sec:'Nói',name:'Giới thiệu bản thân',make:()=>{const model=fill("Hello! My name is {name}. I'm {age} years old. I like pink and I love my mum and dad.");
+ return{run:(area,report)=>{const card=el('div','card');card.appendChild(txt('div','big','🙋'));card.appendChild(txt('div','word','Tell me about yourself.'));card.appendChild(txt('div','mean','Con hãy giới thiệu về mình: tên, tuổi, sở thích, gia đình.'));
+  const hint=el('div','note');hint.textContent='Gợi ý: My name is… · I\'m … years old. · I like… · I love my…';card.appendChild(hint);
+  speakBox(card,{model:()=>[E(model)],long:true,report,grade:tt=>{const m=[/my name is|\bi am [a-z]+$|\bi am (?!five|four|six|seven)[a-z]+/.test(tt),/years old|i am (four|five|six|seven)/.test(tt),/i like|i love|my favourite/.test(tt),/my (mum|dad|family|brother|sister|grandma|grandpa)/.test(tt)].filter(Boolean).length;
+   if(m>=3)return{stars:3};const miss=[];if(!/my name is/.test(tt))miss.push('tên');if(!/years old|i am (four|five|six|seven)/.test(tt))miss.push('tuổi');if(!/i like|i love|my favourite/.test(tt))miss.push('sở thích');if(!/my (mum|dad|family|brother|sister)/.test(tt))miss.push('gia đình');
+   return{stars:m>=2?2:1,fix:'con nói thêm về '+miss.slice(0,2).join(' và ')+' nhé. Ví dụ:'}}});
+  area.appendChild(card);say([E('Tell me about yourself.'),V('Con giới thiệu về mình nhé: tên, tuổi, con thích gì, nhà con có ai.')])}}}},
+sstory:{sec:'Nói',name:'Kể về bức tranh',make:()=>{const sc=randScene();const [e,nn]=pick(PLUR);const n=rnd(2,5);const p=PREP[sc.rel][0];
+ const model='I can see '+an(sc.aw)+' '+sc.aw+'. The '+sc.aw+' is '+p+' the '+sc.bk+'. There are '+NUMW[n]+' '+nn+'.';
+ return{run:(area,report)=>{const card=el('div','card');card.appendChild(el('div','scene',sceneHTML(sc.ae,sc.bk,sc.rel)));card.appendChild(txt('div','count',e.repeat(n)));
+  card.appendChild(txt('div','word','What can you see?'));card.appendChild(txt('div','mean','Con nhìn tranh và kể: thấy gì, ở đâu, có bao nhiêu.'));
+  speakBox(card,{model:()=>[E(model)],long:true,report,grade:tt=>{const keys=[hasWord(tt,sc.aw),hasWord(tt,sc.bk),p==='in'?/\bin\b(?! front)/.test(tt):tt.includes(p),hasWord(tt,NUMW[n]),hasWord(tt,nn)||hasWord(tt,nn.replace(/s$/,''))];const k=keys.filter(Boolean).length;const sent=/i can see|there (is|are)|it is|is (on|under|in|next|behind)/.test(tt);
+   if(k>=4&&sent)return{stars:3};return{stars:k>=2?2:1,fix:'kể đủ 3 ý: con thấy gì, nó ở đâu, có bao nhiêu. Ví dụ:'}}});
+  area.appendChild(card);say([E('Look at the picture. What can you see?'),V('Con kể về bức tranh nhé.')])}}}}
+});
+/* ================= ĐỀ THEO TRƯỜNG ================= */
+const SCHOOLS={
+newton:{name:'Newton',icon:'🍏',us:false,
+ info:'<b>Hệ thống Newton (Hà Nội)</b>: các năm gần đây bé qua 3 vòng: khởi động tư duy (nối hình, điền số), <b>phỏng vấn tiếng Anh với giáo viên nước ngoài</b> (phát âm, nghe hiểu, trả lời), và bài kiểm tra viết Tiếng Anh + Toán để xếp lớp. Kỳ xếp lớp/học bổng tiếng Anh có thể kiểm tra đủ 4 kỹ năng Nghe – Nói – Đọc – Viết. Đề mô phỏng theo đúng các phần đó.',
+ rounds:[['Vòng 1 · Nghe',['lpick','lcmd','lprep','lspell','lcount','lpaint']],['Vòng 2 · Đọc & Viết',['ryesno','ryesno','rspell','rspell','rread']],['Vòng 3 · Phỏng vấn GV nước ngoài',[['sphrase',{idx:0}],'sintro',['sabout',{idx:3}],['sabout',{idx:4}],'swhat','swhere','sstory','sword',['sphrase',{idx:4}]]]]},
+dtd:{name:'Đoàn Thị Điểm',icon:'🌸',us:false,
+ info:'<b>Tiểu học Đoàn Thị Điểm (Hà Nội)</b>: đề tiếng Anh từng công bố là <b>nghe và nhắc lại theo cô</b> các từ (school, ruler, hand, number, colour) và câu lệnh ("Take out your pencil, please!"), để kiểm tra nghe, phát âm và trí nhớ. Lời dẫn thường bằng tiếng Việt, bé trả lời bằng tiếng Anh. Ngoài tiếng Anh, trường còn kiểm tra tư duy và kể chuyện theo tranh (tiếng Việt). Đề mô phỏng tập trung vào nghe – nhắc lại, làm theo lệnh, hỏi đáp Việt → Anh.',
+ rounds:[['Phần 1 · Nghe & nhắc lại',['srepeat','srepeat','srepeat','srepeat','srepeat','srepeat']],['Phần 2 · Nghe lệnh',['lcmd','lcmd','lpick','lpick']],['Phần 3 · Hỏi đáp Việt → Anh',['sviet','sviet','sviet','sviet']],['Phần 4 · Giới thiệu',['sintro']]]},
+victoria:{name:'Victoria Thăng Long',icon:'🗽',us:true,
+ info:'<b>Victoria Thăng Long (Hà Nội)</b>: học sinh vào lớp 1 được <b>phỏng vấn IQ, EQ và tiếng Anh</b>; kỳ thi học bổng có phỏng vấn Toán – Tiếng Anh, phần thi tiếng Anh viết và Speaking. Trường theo chương trình chuẩn Hoa Kỳ (CCS) nên đề này dùng <b>giọng Anh-Mỹ</b>. (Nếu ý bạn là trường Thực nghiệm Victory, hãy nói để Thỏ chỉnh lại.)',
+ rounds:[['Phần 1 · Tiếng Anh viết',['lpick','lnum','lcount','ryesno','ryesno','rspell','rspell','rread']],['Phần 2 · Speaking',[['sphrase',{idx:0}],'sintro',['sabout',{idx:2}],['sabout',{idx:5}],'swhat','scol','scount','sstory',['sphrase',{idx:4}]]]]}};
+let US=false;
+function buildSchool(id){const sc=SCHOOLS[id];const its=[];sc.rounds.forEach(([label,ts])=>{shuffle(ts).forEach(t=>{const [ty,o]=Array.isArray(t)?t:[t];const it=make(ty,o);it.sec=label;its.push(it)})});return its}
+function startSchool(id){const sc=SCHOOLS[id];US=sc.us;session('Thi thử '+sc.name,buildSchool(id),{exam:true,again:()=>startSchool(id),done:()=>{US=false}})}
+SCREENS.school=(id)=>{const sc=SCHOOLS[id];const b=frame('Đề '+sc.name);
+ const c=el('div','card tips');c.innerHTML='<div class="big">'+sc.icon+'</div><p>'+sc.info+'</p>';
+ const ul=el('ul');sc.rounds.forEach(([l,ts])=>ul.appendChild(txt('li','',l+' – '+ts.length+' câu')));c.appendChild(ul);
+ c.appendChild(txt('div','note','Mỗi lần làm là một đề mới, sinh ngẫu nhiên theo đúng dạng. Câu sai được chữa ngay và làm lại câu cùng dạng. Đây là đề mô phỏng dựa trên thông tin tuyển sinh đã công bố, không phải đề thật của trường; định dạng có thể thay đổi theo từng năm.'));
+ const r=el('div','row');const go1=txt('button','btn p big2','📝 Làm đề thi thử '+sc.name);go1.onclick=()=>startSchool(id);r.appendChild(go1);c.appendChild(r);b.appendChild(c);
+ b.appendChild(txt('h3','sech','Luyện riêng từng phần'));const g=el('div','tiles three');
+ sc.rounds.forEach(([l,ts])=>{const t=el('button','tile sm');t.appendChild(txt('span','',l));t.onclick=()=>{US=sc.us;const its=[];for(let j=0;j<8;j++){const x=ts[j%ts.length];const [ty,o]=Array.isArray(x)?x:[x];const it=make(ty,o);it.sec=l;its.push(it)}session(l,shuffle(its),{again:()=>t.onclick(),done:()=>{US=false}})};g.appendChild(t)});b.appendChild(g);
+ say([V('Đây là đề luyện cho trường '+sc.name+'. Con bấm nút xanh để làm đề thi thử nhé!')])};
+
+/* ================= MÀN HÌNH ================= */
+
+SCREENS.home=()=>{US=false;
  const b=frame('Cô Thỏ Bông',{home:true});
  const k=Math.min(S.path,NLESSON-1);const info=lessonInfo(k);
  const hero=el('button','hero');hero.innerHTML='<span class="i">▶</span><div><div class="h1"></div><small></small><div class="bar"><i style="width:'+Math.round(S.path/NLESSON*100)+'%"></i></div></div>';
@@ -694,6 +754,7 @@ SCREENS.map=()=>{const b=frame('Lộ trình học');const g=el('div','map');
  b.appendChild(g);b.appendChild(txt('div','note','Mỗi bài khoảng 10 phút: phát âm, nghe, đọc – xếp chữ, nói như phỏng vấn. Cứ 5 bài có một bài thi thử nhỏ. Câu nào sai, Thỏ chữa ngay rồi cho làm lại một câu cùng dạng. Bố mẹ đổi trình độ trong Cài đặt.'));
  say([V('Đây là lộ trình của con. Mỗi ngày học một bài nhé!')])};
 SCREENS.exam=()=>{const b=frame('Luyện thi');
+ b.appendChild(txt('h3','sech','🏫 Đề theo trường'));const sg=el('div','tiles three');Object.entries(SCHOOLS).forEach(([k,v])=>{const t=el('button','tile sm c5');t.innerHTML='<span class="i" style="font-size:28px">'+v.icon+'</span>';t.appendChild(txt('span','',v.name));t.onclick=()=>go('school',k);sg.appendChild(t)});b.appendChild(sg);b.appendChild(txt('h3','sech','📝 Đề chung (chuẩn Cambridge Starters)'));
  const r=el('div','row');const f=txt('button','btn p big2','📝 Đề thi đầy đủ (~20 phút)');f.onclick=()=>{window.__last=null;session('Thi thử – đề đầy đủ',buildExam(false),{exam:true,again:()=>go('exam')})};
  const s=txt('button','btn y big2','⚡ Đề ngắn (~8 phút)');s.onclick=()=>session('Thi thử – đề ngắn',buildExam(true),{exam:true,again:()=>s.onclick()});r.append(f,s);b.appendChild(r);
  const wk=weakTypes();if(wk.length){const w=txt('button','btn c big2','🔁 Luyện lại các dạng hay sai ('+wk.length+')');w.onclick=()=>reviewSession(wk);const rr=el('div','row');rr.appendChild(w);b.appendChild(rr)}

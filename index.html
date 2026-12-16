@@ -143,6 +143,9 @@ input.f,select.f{width:100%;font:inherit;font-size:16px;padding:12px;border-radi
 .num{font-weight:900;color:#2BB3A3}
 .hide{visibility:hidden}
 .start .pick{width:100%;max-width:420px}.start .hero .h1{font-size:22px}
+.chat.iv2{max-height:52vh}.msg.ex{background:#fff;align-self:flex-start;border-bottom-left-radius:6px;font-weight:700}.msg.kid{background:#D8F5E6;align-self:flex-end;border-bottom-right-radius:6px}.msg.tip{background:#FFF3C9;align-self:center;font-size:14px;max-width:95%}
+.aiopt{display:flex;gap:8px;align-items:center;font-weight:700;font-size:14px;margin:8px 0}.aiopt input{width:22px;height:22px}
+.ivdet{text-align:left;margin-top:12px}.ivdet summary{font-weight:800;cursor:pointer;padding:8px 0}.ivrow{border-top:1px solid #0001;padding:8px 0;font-size:14px}.ivq{font-weight:800}.ivm{color:#1E8F82}
 .hero.gold{background:#FFB020;box-shadow:0 6px 0 #C98500}.hero.gold .i{color:#C98500}
 .iv .ivstep{font-size:12px;font-weight:800;color:var(--muted)}
 .blanks{display:flex;gap:10px;justify-content:center;margin:10px 0}
@@ -764,7 +767,7 @@ SCREENS.school=(id)=>{const sc=SCHOOLS[id];const b=frame('Đề '+sc.name);
  const c=el('div','card tips');c.innerHTML='<div class="big">'+sc.icon+'</div><p>'+sc.info+'</p>';
  const ul=el('ul');sc.rounds.forEach(([l,ts])=>ul.appendChild(txt('li','',l+' – '+ts.length+' câu')));c.appendChild(ul);
  c.appendChild(txt('div','note','Mỗi lần làm là một đề mới, sinh ngẫu nhiên theo đúng dạng. Câu sai được chữa ngay và làm lại câu cùng dạng. Đây là đề mô phỏng dựa trên thông tin tuyển sinh đã công bố, không phải đề thật của trường; định dạng có thể thay đổi theo từng năm.'));
- const r=el('div','row');const go1=txt('button','btn p big2','📝 Làm đề thi thử '+sc.name);go1.onclick=()=>startSchool(id);r.appendChild(go1);c.appendChild(r);b.appendChild(c);
+ const r=el('div','row');const go1=txt('button','btn p big2','📝 Làm đề thi thử '+sc.name);go1.onclick=()=>startSchool(id);r.appendChild(go1);const go2=txt('button','btn c big2','🎓 Phỏng vấn tiếng Anh hỏi sâu');go2.onclick=()=>{US=sc.us;go('iview')};r.appendChild(go2);c.appendChild(r);b.appendChild(c);
  b.appendChild(txt('h3','sech','Luyện riêng từng phần'));const g=el('div','tiles three');
  sc.rounds.forEach(([l,ts])=>{const t=el('button','tile sm');t.appendChild(txt('span','',l));t.onclick=()=>{US=sc.us;const its=[];for(let j=0;j<8;j++){const x=ts[j%ts.length];const [ty,o]=Array.isArray(x)?x:[x];const it=make(ty,o);it.sec=l;its.push(it)}session(l,shuffle(its),{again:()=>t.onclick(),done:()=>{US=false}})};g.appendChild(t)});b.appendChild(g);
  say([V('Đây là đề luyện cho trường '+sc.name+'. Con bấm nút xanh để làm đề thi thử nhé!')])};
@@ -987,6 +990,171 @@ SCREENS.newton2=()=>{const b=frame('Newton · Vòng 2');b.appendChild(langBar(()
  Object.entries(NV).forEach(([k,v])=>{const t=el('button','tile sm');t.appendChild(txt('span','',v[1]));t.appendChild(txt('small','',v[0]));t.onclick=()=>{const its=[];for(let j=0;j<5;j++)its.push(make(k));session(v[1],its,{again:()=>t.onclick()})};g.appendChild(t)});b.appendChild(g);
  say([V('Cô là cô hiệu trưởng. Cô sẽ hỏi con mấy câu Toán. Con cứ bình tĩnh suy nghĩ, nói to đáp án. Chưa biết thì bấm Gợi ý, cô giúp nhé!')])};
 
+/* ================= PHỎNG VẤN HỌC BỔNG TIẾNG ANH (hỏi sâu theo câu trả lời) ================= */
+const IVW={
+ anim:['cat','dog','rabbit','bunny','fish','bird','horse','duck','frog','monkey','elephant','snake','tiger','lion','panda','bear','giraffe','penguin','dolphin','cow','pig','chicken','sheep','mouse','butterfly','zebra','crocodile','hippo','kangaroo','owl','turtle','unicorn','dinosaur','shark','whale','puppy','kitten','hamster','parrot','fox','deer','goat','koala','squirrel','spider','bee','ant'],
+ col:['red','blue','green','yellow','pink','orange','purple','brown','black','white','grey','gold','silver','rainbow'],
+ food:['ice cream','pizza','rice','noodles','chicken','cake','chocolate','fish','pho','bread','milk','watermelon','mango','mangoes','oranges','orange','eggs','egg','sweets','candy','soup','burger','chips','fries','pasta','spaghetti','sausages','yogurt','grapes','strawberries','strawberry','cookies','biscuits','juice','meat','vegetables','carrots','sushi','sandwich','apples','apple','bananas','banana','beef','pork','shrimp','prawns','crab','corn','potatoes','cheese','popcorn','donuts'],
+ fam:['mum','dad','mother','father','brother','sister','grandma','grandpa','grandmother','grandfather','baby','aunt','uncle','cousin'],
+ act:[['play football','football','soccer'],['draw','drawing','draw pictures'],['paint','painting'],['swim','swimming'],['read books','read','reading','books'],['dance','dancing'],['sing','singing'],['play badminton','badminton'],['ride my bike','ride a bike','riding my bike','bike','cycling'],['play the piano','piano'],['play games','games','computer games'],['watch TV','watch tv','watching tv','tv','cartoons'],['cook','cooking'],['play with my dolls','dolls','doll'],['play with Lego','lego','blocks'],['run','running'],['skip','skipping','jump rope'],['play hide and seek','hide and seek'],['play chess','chess'],['do puzzles','puzzles','puzzle'],['play outside','outside','playground'],['go to the park','park'],['skate','skating','roller skating'],['play with my friends','friends','play'],['learn English','english'],['do maths','maths','math','numbers']],
+ job:['police officer','firefighter','doctor','teacher','policeman','policewoman','fireman','singer','dancer','artist','painter','astronaut','chef','cook','pilot','nurse','scientist','farmer','vet','engineer','driver','princess','footballer','football player','businesswoman','businessman','photographer','dentist','writer','superhero','youtuber','builder','baker','designer','zookeeper','actor','actress'],
+ jobDo:{doctor:['helps sick people','in a hospital'],teacher:['teaches children','at a school'],nurse:['helps doctors and sick people','in a hospital'],firefighter:['puts out fires','at a fire station'],fireman:['puts out fires','at a fire station'],'police officer':['helps people and catches bad people','at a police station'],policeman:['helps people and catches bad people','at a police station'],policewoman:['helps people and catches bad people','at a police station'],pilot:['flies planes','in a plane'],chef:['cooks food','in a restaurant'],cook:['cooks food','in a restaurant'],singer:['sings songs','on a stage'],dancer:['dances','on a stage'],artist:['draws and paints pictures','in a studio'],painter:['paints pictures','in a studio'],astronaut:['goes to space','in a rocket'],scientist:['does experiments','in a lab'],farmer:['grows food and looks after animals','on a farm'],vet:['helps sick animals','in an animal hospital'],dentist:['looks after our teeth','in a clinic'],baker:['makes bread and cakes','in a bakery'],builder:['builds houses','on a building site'],zookeeper:['looks after animals','at the zoo'],driver:['drives a car or a bus','on the road'],footballer:['plays football','on a football pitch']},
+ animCol:{cat:'black and white',dog:'brown',rabbit:'white',bunny:'white',fish:'orange',bird:'blue',horse:'brown',duck:'yellow',frog:'green',monkey:'brown',elephant:'grey',snake:'green',tiger:'orange and black',lion:'yellow',panda:'black and white',bear:'brown',giraffe:'yellow and brown',penguin:'black and white',dolphin:'grey',cow:'black and white',pig:'pink',chicken:'white',sheep:'white',mouse:'grey',zebra:'black and white',crocodile:'green',owl:'brown',turtle:'green',unicorn:'white',dinosaur:'green',shark:'grey',whale:'blue',puppy:'brown',kitten:'white',hamster:'brown',parrot:'green',fox:'orange',koala:'grey'},
+ animHome:{fish:'in the water',duck:'on a farm',frog:'near a pond',monkey:'in the jungle',elephant:'in the jungle',snake:'in the forest',tiger:'in the jungle',lion:'in Africa',panda:'in China',bear:'in the forest',giraffe:'in Africa',penguin:'in a cold place',dolphin:'in the sea',cow:'on a farm',pig:'on a farm',chicken:'on a farm',sheep:'on a farm',horse:'on a farm',zebra:'in Africa',crocodile:'in the river',owl:'in a tree',shark:'in the sea',whale:'in the sea',kangaroo:'in Australia',koala:'in Australia',bird:'in a tree',cat:'in a house',dog:'in a house',rabbit:'in a garden',parrot:'in the jungle'},
+ animCan:{fish:'swim',bird:'fly',duck:'swim and fly',frog:'jump and swim',monkey:'climb trees',elephant:'drink with its trunk',snake:'move without legs',tiger:'run fast',lion:'run fast',penguin:'swim',dolphin:'swim and jump',horse:'run fast',kangaroo:'jump',parrot:'talk',cat:'jump and climb',dog:'run and catch a ball',rabbit:'jump',owl:'see at night',giraffe:'eat leaves from tall trees',cheetah:'run very fast'}};
+const IV_VERB=/\b(is|are|am|was|like|likes|love|loves|have|has|got|can|play|plays|go|goes|eat|eats|live|lives|want|wants|make|makes|swim|swims|run|runs|jump|jumps|fly|flies|climb|climbs|help|helps|draw|read|ride|sing|dance|watch|cook|do|does|sleep|sleeps|teach|teaches|work|works|wear|walk)\b/;
+function ivFind(t,list){const T=' '+t+' ';let best=null;for(const x of list){const v=Array.isArray(x)?x:[x];for(const w of v){const n=norm(w);if(T.includes(' '+n+' ')||T.includes(' '+n+'s ')){if(!best||n.length>best[1].length)best=[Array.isArray(x)?x[0]:x,n]}}}return best?best[0]:null}
+function ivPl(a){if(/^(fish|sheep|deer)$/.test(a))return a;if(a==='mouse')return'mice';if(a==='puppy')return'puppies';if(a==='bunny')return'bunnies';if(a==='butterfly')return'butterflies';if(/(s|sh|ch|x)$/.test(a))return a+'es';return a+'s'}
+function ivIng(a){const m={'play football':'playing football','draw':'drawing','paint':'painting','swim':'swimming','read books':'reading books','dance':'dancing','sing':'singing','play badminton':'playing badminton','ride my bike':'riding your bike','play the piano':'playing the piano','play games':'playing games','watch TV':'watching TV','cook':'cooking','play with my dolls':'playing with your dolls','play with Lego':'playing with Lego','run':'running','skip':'skipping','play hide and seek':'playing hide and seek','play chess':'playing chess','do puzzles':'doing puzzles','play outside':'playing outside','go to the park':'going to the park','skate':'skating','play with my friends':'playing with your friends','learn English':'learning English','do maths':'doing maths'};return m[a]||a}
+const ivYou=a=>a.replace(/\bmy\b/g,'your');
+/* Mỗi chủ đề: câu mở + các câu hỏi sâu dần (lv 1 sự việc → 2 miêu tả → 3 lý do → 4 trải nghiệm/mở rộng) */
+const IVT={
+ name:{label:'Làm quen',open:{q:"Hello! What's your name?",vi:'Chào con! Con tên là gì?',expect:/name|i am|\w/,model:'My name is {name}.'},slot:'name',
+  f:[s=>({q:'Nice to meet you, '+(s||'')+'! How old are you?',vi:'Con mấy tuổi?',expect:/years old|i am (four|five|six|seven)|^(four|five|six|seven)$|\b(four|five|six|seven)\b/,scaf:'Are you five or six?',model:"I'm {age} years old."}),
+     ()=>({q:'When is your birthday?',vi:'Sinh nhật con vào khi nào?',expect:/january|february|march|april|may|june|july|august|september|october|november|december|summer|winter|spring|autumn|month|day/,scaf:'Is your birthday in summer or in winter?',model:'My birthday is in June.'}),
+     ()=>({q:'What do you do on your birthday?',vi:'Sinh nhật con thường làm gì?',expect:/cake|party|candles|present|gift|play|eat|sing|friends|family/,scaf:'Do you have a birthday cake?',model:'I have a big cake and I play with my friends.'}),
+     ()=>({q:'What was your best birthday present?',vi:'Món quà sinh nhật con thích nhất là gì?',expect:/\w+/,model:'My best present was a teddy bear.'})]},
+ anim:{label:'Con vật',open:{q:"What's your favourite animal?",vi:'Con vật con thích nhất là gì?',scaf:'Do you like cats or dogs?',model:'My favourite animal is the cat.'},slot:'anim',
+  f:[a=>({q:'Why do you like '+ivPl(a)+'?',vi:'Vì sao con thích con này?',expect:/because|cute|funny|nice|beautiful|soft|big|small|fluffy|friendly|fast|strong|clever|love|like|can/,scaf:'Are '+ivPl(a)+' cute?',model:'I like '+ivPl(a)+' because they are cute and funny.'}),
+     a=>({q:'What colour are '+ivPl(a)+'?',vi:'Con vật đó màu gì?',expect:new RegExp('\\b('+IVW.col.join('|')+')\\b'),scaf:'Are they '+((IVW.animCol[a]||'brown').split(' ')[0])+'?',model:'They are '+(IVW.animCol[a]||'brown')+'.'}),
+     a=>({q:'What can '+ivPl(a)+' do?',vi:'Con vật đó làm được gì?',expect:/\bcan\b|run|jump|swim|fly|climb|eat|sleep|bark|play|walk|sing|talk|catch|drink|see|hop/,scaf:'Can '+ivPl(a)+' swim?',model:(ivPl(a)[0].toUpperCase()+ivPl(a).slice(1))+' can '+(IVW.animCan[a]||'run and jump')+'.'}),
+     a=>({q:'Where do '+ivPl(a)+' live?',vi:'Con vật đó sống ở đâu?',expect:/\b(in|on|at)\b|water|sea|tree|forest|jungle|farm|house|home|zoo|river|field|garden|africa|pond/,scaf:'Do they live on a farm or in the jungle?',model:'They live '+(IVW.animHome[a]||'on a farm')+'.'}),
+     a=>({q:'Have you got a pet? Tell me about it.',vi:'Con có nuôi con vật nào không? Kể cho cô nghe.',expect:/yes|no|have|got|pet|name|called|\w+ \w+ \w+/,model:"Yes, I've got a cat. Her name is Mimi. She is white and she likes milk."})]},
+ food:{label:'Đồ ăn',open:{q:"What's your favourite food?",vi:'Món ăn con thích nhất là gì?',scaf:'Do you like pizza or rice?',model:'My favourite food is pizza.'},slot:'food',
+  f:[f=>({q:'Why do you like '+f+'?',vi:'Vì sao con thích món đó?',expect:/because|yummy|delicious|sweet|good|tasty|love|nice|cold|hot/,scaf:'Is it yummy?',model:'Because it is yummy and sweet.'}),
+     f=>({q:'When do you eat '+f+'?',vi:'Con ăn món đó khi nào?',expect:/breakfast|lunch|dinner|morning|evening|afternoon|weekend|sunday|saturday|every day|birthday|night|school/,scaf:'Do you eat it for breakfast or for dinner?',model:'I eat it for dinner on Sunday.'}),
+     f=>({q:'Who makes '+f+' for you?',vi:'Ai làm món đó cho con?',expect:new RegExp('\\b('+IVW.fam.join('|')+'|i|me|nobody|restaurant|shop|buy)\\b'),scaf:'Does your mum make it?',model:'My mum makes it for me.'}),
+     f=>({q:'Is '+f+' healthy? Why?',vi:'Món đó có tốt cho sức khỏe không? Vì sao?',expect:/yes|no|because|healthy|sugar|vitamin|strong|vegetables|fruit/,model:'Yes, it is healthy because it has fruit and milk.'})]},
+ hobby:{label:'Sở thích',open:{q:'What do you like doing after school?',vi:'Sau giờ học con thích làm gì?',scaf:'Do you like drawing or playing football?',model:'I like drawing.'},slot:'act',
+  f:[a=>({q:'Who do you '+ivYou(a)+' with?',vi:'Con làm việc đó với ai?',expect:new RegExp('\\b('+IVW.fam.join('|')+'|friend|friends|alone|myself|me|nobody|teacher|cousin)\\b'),scaf:'Do you '+ivYou(a)+' with your friends?',model:'I '+a+' with my friends.'}),
+     a=>({q:'Where do you '+ivYou(a)+'?',vi:'Con làm việc đó ở đâu?',expect:/\b(at|in|on)\b|park|home|school|garden|house|room|pool|club|playground|yard/,scaf:'Do you '+ivYou(a)+' at home or in the park?',model:'I '+a+' in the park.'}),
+     a=>({q:'Why do you like '+ivIng(a)+'?',vi:'Vì sao con thích việc đó?',expect:/because|fun|happy|exciting|love|like|good|easy|cool|beautiful/,scaf:'Is it fun?',model:'Because it is fun and it makes me happy.'}),
+     a=>({q:'What else do you like doing?',vi:'Con còn thích làm gì nữa?',expect:/like|love|play|read|draw|swim|dance|sing|ride|watch|cook|go/,model:'I also like reading books.'})]},
+ family:{label:'Gia đình',open:{q:"Who's in your family?",vi:'Nhà con có những ai?',scaf:'Have you got a brother or a sister?',model:'My mum, my dad and me.'},slot:'fam',
+  f:[m=>({q:"What's your "+m+"'s name?",vi:'Tên của '+m+' là gì?',expect:/\w/,model:'My '+m+"'s name is Lan."}),
+     m=>({q:'What does your '+m+' do?',vi:m+' của con làm nghề gì?',expect:new RegExp('\\b('+IVW.job.join('|')+'|work|works|office|job|home|company|shop)\\b'),scaf:'Is your '+m+' a teacher or a doctor?',model:'My '+m+' is a teacher.'}),
+     ()=>({q:'What do you do with your family at the weekend?',vi:'Cuối tuần cả nhà con làm gì?',expect:/go|play|eat|visit|watch|cook|swim|park|zoo|cinema|shopping|grandma|beach|walk/,scaf:'Do you go to the park?',model:'We go to the park and we have lunch together.'}),
+     ()=>({q:'Who do you love most? Why?',vi:'Con yêu ai nhất? Vì sao?',expect:/because|love|kind|nice|funny|play|help|cook/,model:'I love my mum because she is kind and she reads me stories.'})]},
+ job:{label:'Ước mơ',open:{q:'What do you want to be when you grow up?',vi:'Lớn lên con muốn làm nghề gì?',scaf:'Do you want to be a doctor or a teacher?',model:'I want to be a doctor.'},slot:'job',
+  f:[j=>({q:'Why do you want to be '+an(j)+' '+j+'?',vi:'Vì sao con muốn làm nghề đó?',expect:/because|help|like|love|fun|people|animals|want/,scaf:'Do you want to help people?',model:'Because I want to help people.'}),
+     j=>({q:'What does '+an(j)+' '+j+' do?',vi:'Người làm nghề đó làm công việc gì?',expect:IV_VERB,model:(an(j)[0].toUpperCase()+an(j).slice(1))+' '+j+' '+((IVW.jobDo[j]||['helps people'])[0])+'.'}),
+     j=>({q:'Where does '+an(j)+' '+j+' work?',vi:'Nghề đó làm việc ở đâu?',expect:/\b(in|at|on)\b|hospital|school|office|farm|space|kitchen|restaurant|station|zoo|clinic|stage/,scaf:'In a hospital or at a school?',model:(an(j)[0].toUpperCase()+an(j).slice(1))+' '+j+' works '+((IVW.jobDo[j]||[0,'in an office'])[1])+'.'})]},
+ home:{label:'Nhà của con',open:{q:'Tell me about your bedroom. What is in your bedroom?',vi:'Kể cho cô về phòng ngủ của con. Trong phòng có gì?',expect:/bed|toy|toys|desk|table|chair|lamp|window|book|books|teddy|doll|wardrobe|cupboard|picture|clock|computer|tv/,scaf:'Is there a bed in your bedroom?',model:'There is a bed, a desk and a lot of toys in my bedroom.'},slot:null,
+  f:[()=>({q:'What colour is your bedroom?',vi:'Phòng con màu gì?',expect:new RegExp('\\b('+IVW.col.join('|')+')\\b'),scaf:'Is it pink or blue?',model:'My bedroom is pink.'}),
+     ()=>({q:'What do you do in your bedroom?',vi:'Con làm gì trong phòng?',expect:IV_VERB,scaf:'Do you sleep and read books there?',model:'I sleep, read books and play with my toys.'}),
+     ()=>({q:'What is your favourite thing in your bedroom? Why?',vi:'Đồ vật con thích nhất trong phòng là gì? Vì sao?',expect:/because|like|love|favourite|my|it/,model:'My favourite thing is my teddy bear because it is soft.'})]},
+ weather:{label:'Thời tiết',open:{q:"What's the weather like today?",vi:'Hôm nay thời tiết thế nào?',expect:/sunny|rainy|raining|cloudy|hot|cold|windy|warm|cool|nice|sun|rain/,scaf:'Is it sunny or rainy today?',model:"It's sunny and hot today."},slot:null,
+  f:[()=>({q:'What do you like doing on sunny days?',vi:'Trời nắng con thích làm gì?',expect:IV_VERB,scaf:'Do you like going to the park?',model:'I like going to the park and riding my bike.'}),
+     ()=>({q:'What do you wear when it is cold?',vi:'Trời lạnh con mặc gì?',expect:/coat|jacket|jumper|sweater|hat|scarf|gloves|socks|boots|trousers|warm|clothes/,scaf:'Do you wear a jacket?',model:'I wear a warm jacket, a hat and a scarf.'}),
+     ()=>({q:'Do you like rainy days? Why?',vi:'Con có thích ngày mưa không? Vì sao?',expect:/yes|no|because|like|play|wet|puddle|umbrella|sleep|home/,model:"No, I don't, because I can't play outside."})]}
+};
+function ivSlot(kind,t){if(kind==='name'){const m=t.match(/(?:my name is|i am|i'm|it is|name is)\s+([a-z]+)/);return m?m[1][0].toUpperCase()+m[1].slice(1):(t.split(' ').length<=2&&t?t.split(' ').pop().replace(/^./,c=>c.toUpperCase()):null)}
+ if(kind==='anim')return ivFind(t,IVW.anim);if(kind==='food')return ivFind(t,IVW.food);if(kind==='job')return ivFind(t,IVW.job);if(kind==='act')return ivFind(t,IVW.act);
+ if(kind==='fam'){const f=['mum','dad','mother','father','sister','brother','grandma','grandpa','grandmother','grandfather','baby'].filter(x=>new RegExp('\\b'+x+'\\b').test(t));return f.length?f[0]:null}return null}
+const IV_STOP=new Set('i is am are my favourite favorite animal animals food foods like love really very much it its a an the and because to be want when grow up um uh er ah yes no so too also eat eating thing things best of all think maybe'.split(' '));
+function ivGuess(t){if(/\b(no|not|dont|do not|have not|pet)\b/.test(t)&&!/favourite|like|love/.test(t))return null;const m=t.match(/(?:favourite \w+ is|favourite is|i like|i love|i really like|it is|its|is)\s+(?:a |an |the |eating )?([a-z]+)(?: [a-z]+)?$/);if(m&&!IV_STOP.has(m[1]))return m[1];const k=t.split(' ').filter(w=>w.length>2&&!IV_STOP.has(w));return t.split(' ').length<=2&&k.length?k[k.length-1]:null}
+function scafRel(t,scaf){if(!t)return false;const s=norm(scaf);if(/ or /.test(s)){const parts=s.replace(/^(do|does|is|are|can|have) (you|they|it|your \w+) /,'').replace(/\?$/,'').split(' or ');const opts=parts.map(x=>x.split(' ').filter(w=>w.length>2&&!/^(the|you|your|like|want|with|in)$/.test(w)).pop()).filter(Boolean);if(opts.length)return opts.some(o=>hasWord(t,o))||/\b(both|all)\b/.test(t)}return /\b(yes|no|yeah|yep|nope|sure|of course|i do|i am|it is|they are)\b/.test(t)}
+const IV_GEN=[()=>({q:'Why do you like it?',vi:'Vì sao con thích?',expect:/because|fun|nice|good|love|like|cute|yummy|happy|cool/,scaf:'Is it fun?',model:'Because it is fun and I am happy.'}),()=>({q:'Can you tell me more about it?',vi:'Con kể thêm đi.',expect:/\w+ \w+ \w+/,model:'It is big and colourful, and I like it very much.'}),()=>({q:'Who do you do it with?',vi:'Con làm cùng ai?',expect:/friend|mum|dad|sister|brother|grandma|grandpa|alone|myself|family|teacher/,model:'I do it with my friends.'})];
+function ivEval(t,st,slotOk){const w=t?t.split(' ').filter(Boolean).length:0;const idk=/\b(i do not know|i dont know|dont know|no idea)\b/.test(t);
+ const rel=!!t&&!idk&&(slotOk||(st.expect?st.expect.test(t):w>=1));const sent=/\b(i|it|my|they|he|she|we|you|there|this|its)\b/.test(t)&&IV_VERB.test(t);const because=/\bbecause\b/.test(t);
+ return{w,idk,rel,sent,because,strong:rel&&(sent||w>=4)}}
+/* AI hỏi sâu (chỉ khi mở trong Claude) */
+async function ivAI(topic,hist,name){if(!(S.ivAI&&SAMPLE))return null;
+ const prompt='You are a warm, friendly Cambridge Young Learners speaking examiner interviewing a 5-year-old Vietnamese child named '+name+' for a primary-school English scholarship. Current topic: "'+topic+'". The child\'s words come from speech recognition and may be misheard.\nConversation in this topic so far:\n'+hist.map(x=>x[0]+': '+x[1]).join('\n')+'\n\nAsk ONE short follow-up question (max 12 words, Pre-A1/A1 English) that builds directly on the child\'s LAST answer and goes one level deeper: fact → describe → reason why → own experience or comparison. If the child said "I don\'t know" or gave nothing twice, or 4 follow-ups were already asked, set done true. Never ask for address, school name, phone or private details. Reply ONLY JSON {"q": string, "done": boolean, "expect": "short list of words a good answer might contain"}';
+ try{const r=await SAMPLE.json(prompt,{cache:false,modelTier:'quick'});if(r&&typeof r.q==='string'&&r.q.trim())return{q:r.q.trim().slice(0,160),done:!!r.done,expect:String(r.expect||'')};if(r&&r.done)return{done:true}}catch(e){}return null}
+
+SCREENS.iview=()=>{const b=frame('Phỏng vấn học bổng');
+ const c=el('div','card tips');c.innerHTML='<div class="big">🎓</div><p><b>Phỏng vấn tiếng Anh như thi học bổng.</b> Cô Thỏ đóng vai giám khảo: hỏi một câu, nghe bé trả lời, rồi <b>dựa vào chính câu trả lời của bé để hỏi sâu hơn</b>: từ "con thích gì" → "nó thế nào" → "vì sao" → "kể thêm trải nghiệm của con". Bé trả lời tốt thì cô hỏi sâu thêm; bé lúng túng thì cô hỏi dễ hơn (gợi ý lựa chọn) rồi chuyển chủ đề, giống giám khảo thật.</p>';
+ const ul=el('ul');['Luyện tập: sau mỗi câu, cô Thỏ nhắc bằng tiếng Việt và cho bé nói lại câu hay hơn.','Thi thật: chỉ có tiếng Anh, không nhắc; cuối buổi mới có bảng nhận xét chi tiết.','Bé có thể nói "Sorry, can you say that again?" — cô sẽ nhắc lại chậm hơn (được cộng điểm lịch sự).'].forEach(x=>ul.appendChild(txt('li','',x)));c.appendChild(ul);
+ if(SAMPLE){const l=el('label','aiopt');const cb=el('input');cb.type='checkbox';cb.checked=S.ivAI!==false;S.ivAI=cb.checked;cb.onchange=()=>{S.ivAI=cb.checked;save()};l.append(cb,' 🧠 Dùng AI để hỏi sâu linh hoạt hơn (chỉ có khi mở trong Claude)');c.appendChild(l)}
+ const r=el('div','row');const p1=txt('button','btn p big2','🗣️ Luyện tập (có nhắc tiếng Việt)');p1.onclick=()=>runIview('practice');const p2=txt('button','btn c big2','🎓 Thi thật (5 chủ đề)');p2.onclick=()=>runIview('exam');r.append(p1,p2);c.appendChild(r);b.appendChild(c);
+ say([V('Mình luyện phỏng vấn tiếng Anh nhé. Cô sẽ hỏi, rồi hỏi tiếp dựa vào câu con trả lời. Con nói thật nhiều, nói cả câu và nói vì sao nhé!')])};
+
+async function runIview(mode){
+ const b=frame(mode==='exam'?'Phỏng vấn – Thi thật':'Phỏng vấn – Luyện tập');EXAM=mode==='exam';const PR=mode==='practice';
+ const prog=el('div','tag');b.appendChild(prog);
+ const box=el('div','chat iv2');b.appendChild(box);
+ const row=el('div','inrow');const inp=el('input');inp.placeholder='Bố mẹ gõ câu bé nói (nếu micro không nghe được)…';
+ const mw=el('div','micw');const mic=txt('button','mic','🎤');mw.appendChild(mic);mw.appendChild(txt('div','miclbl','Chạm 🎤 rồi nói'));
+ const send=txt('button','btn p','Gửi');row.append(mw,inp,send);b.appendChild(row);
+ const ctl=el('div','row');const rep=txt('button','btn sm','🔁 Cô hỏi lại');const skip=txt('button','btn sm','⏭ Bỏ qua câu này');const stopB=txt('button','btn sm','🏁 Kết thúc & xem nhận xét');ctl.append(rep,skip,stopB);b.appendChild(ctl);
+ const myTok=autoTok;const alive=()=>myTok===autoTok;
+ let waiting=null,curQ='',stopped=false;
+ function add(who,t,vi){const m=el('div','msg '+who);m.appendChild(txt('div','',t));if(vi)m.appendChild(txt('div','vi',vi));box.appendChild(m);box.scrollTop=box.scrollHeight;return m}
+ function answer(t){if(waiting){const w=waiting;waiting=null;w(t)}}
+ send.onclick=()=>{const t=inp.value.trim();if(!t)return;inp.value='';answer(t)};inp.onkeydown=e=>{if(e.key==='Enter')send.onclick()};
+ mic.onclick=(a)=>{if(cur){stopListening();return}if(!waiting)return;curMic=mic;listen(t=>{},{long:true,auto:a===true}).then(res=>{if(!alive())return;
+   if(res.autofail){mw.querySelector('.miclbl').textContent='Chạm 🎤 để nói';return}
+   if(res.none){mw.querySelector('.miclbl').textContent='Micro chưa dùng được – bố mẹ gõ giúp';return}
+   if(res.retry)return;answer(res.alts&&res.alts[0]?res.alts[0]:'')})};
+ rep.onclick=()=>answer('__repeat__');skip.onclick=()=>answer('__skip__');stopB.onclick=()=>{stopped=true;answer('__skip__')};
+ async function ask(q,slow){curQ=q;add('ex',q);await say([E(q,slow?.8:undefined)]);}
+ function getAns(){return new Promise(res=>{waiting=res;if(S.handsFree)setTimeout(()=>{if(waiting&&alive()&&!cur)mic.onclick(true)},250)})}
+ const log=[];let polite=0;const name0=S.name||'Lucy';
+ async function qa(st,topic,lvl,kind){ // hỏi 1 câu, có nhắc lại / gợi ý; trả về {ok,slot}
+  let q=st.q,tries=0,asked=false;
+  while(alive()&&!stopped){
+   if(!asked){await ask(q);asked=true}
+   let raw=await getAns();if(!alive())return{ok:false};
+   if(raw==='__skip__'){log.push({topic,lvl,q,a:'(bỏ qua)',e:{rel:false,w:0},model:st.model});return{ok:false,skip:true}}
+   const t=norm(raw);
+   if(raw==='__repeat__'||/^(sorry )?(can you |could you )?(say (that|it) again|repeat|pardon|again|what)( please)?$/.test(t)||/say that again/.test(t)){if(raw!=='__repeat__')polite++;add('kid',raw==='__repeat__'?'(nhờ cô hỏi lại)':raw);await ask(q,true);continue}
+   if(raw)add('kid',raw);
+   let slot=kind?ivSlot(kind,t):null;if(!slot&&kind&&(kind==='anim'||kind==='food')&&t)slot=ivGuess(t);const isScaf=q===st.scaf;const e=ivEval(t,st,(!!slot&&lvl===0)||(isScaf&&scafRel(t,st.scaf)));
+   if(isScaf&&!scafRel(t,st.scaf)&&!slot){e.rel=false;e.strong=false}
+   if(lvl===0&&kind&&kind!=='name'&&!isScaf){e.rel=!!slot;e.strong=e.rel&&(e.sent||e.w>=4)}
+   if(!t){tries++;if(tries===1){await say([E("Let me ask again.")]);await ask(q,true);continue}
+     if(st.scaf&&tries===2){q=st.scaf;await ask(q);continue}log.push({topic,lvl,q:st.q,a:'(không trả lời)',e,model:st.model});return{ok:false}}
+   if(e.idk){polite++;log.push({topic,lvl,q:st.q,a:raw,e,model:st.model});await say([E("That's OK.")]);return{ok:false}}
+   if(!e.rel&&st.scaf&&q!==st.scaf){log.push({topic,lvl,q:st.q,a:raw,e,model:st.model});q=st.scaf;await say([E(pick(['OK.','I see.','Mm-hm.']))]);await ask(q);continue}
+   log.push({topic,lvl,q:q,a:raw,e,model:st.model,slot});
+   if(PR&&!e.strong&&st.model){add('tip','Cô Thỏ nhắc: '+(e.rel?'đúng ý rồi! Nói cả câu sẽ hay hơn:':'con có thể trả lời:'),fill(st.model));
+     await say([V(e.rel?P().almost+'con nói cả câu nhé:':'Con có thể trả lời thế này:'),E(st.model,.8),V('Con nói lại nào!')]);
+     const r2=await getAns();if(!alive())return{ok:false};if(r2&&r2.indexOf('__')!==0){add('kid',r2);const t2=norm(r2);const e2=ivEval(t2,st,false);log[log.length-1].retry={a:r2,e:e2};if(e2.strong){mood('happy');await say([E(pick(['Great!','Well done!','Very good!']))])}}}
+   else if(PR&&e.strong&&e.because){mood('happy');await say([V('Hay quá, con còn nói được vì sao nữa!')])}
+   if(!PR)await say([E(pick(['OK.','Great.','Thank you.','I see.','Lovely.','Good.']))]);
+   return{ok:e.rel,strong:e.strong,slot:slot||(e.rel&&kind==='name'?null:slot)}}
+  return{ok:false}}
+ const pool=shuffle(['anim','food','hobby','family','job','home','weather']);const topics=window.__ivTopics||['name',...pool.slice(0,mode==='exam'?4:3)];
+ add('ex','🎓 '+(mode==='exam'?'Thi thật – chỉ tiếng Anh':'Luyện tập'));
+ if(PR)await say([V('Bắt đầu nhé! Con nghe cô hỏi rồi trả lời bằng tiếng Anh. Nhớ nói cả câu và nói vì sao.')]);
+ for(let ti=0;ti<topics.length&&alive()&&!stopped;ti++){const key=topics[ti],T=IVT[key];prog.textContent='Chủ đề '+(ti+1)+'/'+topics.length+': '+T.label+(S.handsFree?' · 🎙️ tự nghe':'');
+  if(ti>0)await say([E(pick(["Now let's talk about something else.","OK. Next question.","Let's talk about "+T.label.toLowerCase()+"."]).replace(/Let's talk about .*\./,"Now let's talk about something different."))]);
+  let r0=await qa(T.open,T.label,0,T.slot);let slot=r0.slot;
+  if(T.slot==='name'&&!slot)slot=name0;
+  if(T.slot&&T.slot!=='name'&&!slot){if(!r0.ok)continue;slot=null}
+  if(!r0.ok&&key!=='name')continue;
+  let weak=0;const hist=[['Examiner',T.open.q],['Child',(log[log.length-1]||{}).a||'']];
+  for(let k=0;k<T.f.length&&alive()&&!stopped;k++){
+   let st=null;
+   if(k>=1&&S.ivAI&&SAMPLE){const ai=await ivAI(T.label,hist,name0);if(ai&&ai.done)break;if(ai&&ai.q){const ex=ai.expect?ai.expect.toLowerCase().split(/[,\s]+/).filter(x=>x.length>2):[];st={q:ai.q,expect:ex.length?new RegExp('\\b('+ex.map(x=>x.replace(/[^a-z]/g,'')).filter(Boolean).join('|')+')\\b|because|\\w+ \\w+ \\w+'):null,model:null}}}
+   if(!st){if(!slot&&T.slot&&T.slot!=='name'){if(k<IV_GEN.length)st=IV_GEN[k]();else break}else st=T.f[k](slot);}
+   if(!st)continue;
+   const r=await qa(st,T.label,k+1,null);hist.push(['Examiner',st.q],['Child',(log[log.length-1]||{}).a||'']);
+   if(r.skip)break;if(!r.ok){weak++;if(weak>=2)break}else if(!r.strong&&k>=2)break}}
+ if(!alive())return;
+ await ask(fill('Thank you, {name}. That is the end of our talk. Goodbye!'));const last=await getAns();if(!alive())return;
+ if(last&&last.indexOf('__')!==0){add('kid',last);if(/bye|thank/.test(norm(last)))polite+=2}
+ ivReport(b,log,polite,mode)}
+
+function ivReport(b,log,polite,mode){stopSpeaking();
+ const L=log.filter(x=>x.e);const n=L.length||1;const rel=L.filter(x=>x.e.rel).length,sent=L.filter(x=>x.e.sent).length,bec=L.filter(x=>x.e.because).length;
+ const words=L.reduce((a,x)=>a+(x.e.w||0),0);const avg=+(words/n).toFixed(1);
+ const depth={};L.forEach(x=>{if(x.e.rel)depth[x.topic]=Math.max(depth[x.topic]||0,x.lvl)});const dv=Object.values(depth);const dAvg=dv.length?+(dv.reduce((a,b)=>a+b,0)/dv.length).toFixed(1):0;
+ const sc=Math.min(10,Math.round((rel/n)*4+(sent/n)*2.5+Math.min(avg/6,1)*1.5+Math.min(bec,2)*0.5+Math.min(dAvg/3,1)*1+Math.min(polite,2)*0)+ (polite>=2?0:0));
+ const card=el('div','card');card.appendChild(txt('div','big',sc>=8?'🏆':sc>=6?'🥈':'💪'));card.appendChild(txt('div','sum','Điểm luyện tập: '+sc+'/10'));
+ card.appendChild(txt('div','note',sc>=8?'Rất tốt – bé trả lời đúng ý, nói thành câu và theo được câu hỏi sâu.':sc>=6?'Khá – bé hiểu câu hỏi; cần nói dài hơn và giải thích "because…".':'Cần luyện thêm – tập trả lời cả câu và nói thêm một ý cho mỗi câu.'));
+ const crit=[['Hiểu & trả lời đúng ý',rel,n],['Nói thành câu',sent,n],['Dùng "because" (giải thích)',bec,Math.max(2,bec)],['Độ sâu (tầng hỏi trung bình)',dAvg,4],['Độ dài trung bình (từ/câu)',avg,6]];
+ const secs=el('div','secs');crit.forEach(([k,a,m])=>{const r=el('div','secrow');r.appendChild(txt('span','',k));const bb=el('div','bar');const f=el('i');f.style.width=Math.min(100,Math.round(a/m*100))+'%';bb.appendChild(f);r.appendChild(bb);r.appendChild(txt('b','',(typeof a==='number'&&a%1?a:a)+(k.startsWith('Độ dài')||k.startsWith('Độ sâu')?'':'/'+m)));secs.appendChild(r)});card.appendChild(secs);
+ if(polite)card.appendChild(txt('div','note','👍 Lịch sự: bé biết xin nhắc lại / nói "I don\'t know" / chào tạm biệt ('+polite+' lần).'));
+ const tips=[];if(sent/n<.6)tips.push('Tập trả lời cả câu: "My favourite animal is…", "I like… because…".');if(bec<2)tips.push('Sau mỗi câu "Why…?", bắt đầu bằng "Because…" và nói thêm 1 ý.');if(avg<5)tips.push('Mỗi câu trả lời thêm một chi tiết: màu sắc, ai, ở đâu, khi nào.');if(dAvg<2.5)tips.push('Luyện theo chủ đề: con vật, đồ ăn, sở thích, gia đình, ước mơ – mỗi chủ đề tập trả lời 4 câu hỏi sâu dần.');if(!tips.length)tips.push('Rất tốt! Tiếp tục luyện thêm các chủ đề mới và kể chuyện theo tranh.');
+ const tu=el('div','tips');tu.innerHTML='<h3>Bố mẹ nên luyện thêm</h3>';const ul=el('ul');tips.forEach(t=>ul.appendChild(txt('li','',t)));tu.appendChild(ul);card.appendChild(tu);
+ const det=el('details','ivdet');det.appendChild(txt('summary','','Xem từng câu hỏi, câu bé nói và câu mẫu hay hơn'));
+ L.forEach(x=>{const d=el('div','ivrow');d.appendChild(txt('div','ivq','❓ '+x.q+'  ·  tầng '+x.lvl));d.appendChild(txt('div','iva',(x.e.strong?'✅ ':x.e.rel?'🟡 ':'🔴 ')+'Bé: '+x.a));if(x.retry)d.appendChild(txt('div','iva','↻ Nói lại: '+x.retry.a));if(x.model&&!x.e.strong)d.appendChild(txt('div','ivm','💡 Mẫu: '+fill(x.model)));det.appendChild(d)});card.appendChild(det);
+ const row=el('div','row');const a1=txt('button','btn p','🔁 Phỏng vấn lại (câu hỏi mới)');a1.onclick=()=>runIview(mode);const a2=txt('button','btn','🏠 Về trang tiếng Anh');a2.onclick=()=>go('home');row.append(a1,a2);card.appendChild(row);
+ b.appendChild(card);card.scrollIntoView({behavior:'smooth'});addStars(Math.round(sc/3));mood(sc>=6?'happy':null);if(sc>=8)burst();
+ say([E(sc>=8?'Excellent interview!':sc>=6?'Good job!':'Good try!'),V(sc>=6?P().end[0]:P().end[1])])}
+
 /* ================= MÀN HÌNH ================= */
 
 SCREENS.home=SCREENS.eng=()=>{US=false;S.subject='eng';save();
@@ -996,7 +1164,7 @@ SCREENS.home=SCREENS.eng=()=>{US=false;S.subject='eng';save();
  hero.querySelector('.h1').textContent='Học tiếp tiếng Anh: Bài '+(k+1);hero.querySelector('small').textContent=(info.mini?'🏆 ':TOPICS[k%TOPICS.length].icon+' ')+info.title+' · đã xong '+S.path+'/'+NLESSON+' bài';
  hero.onclick=()=>startLesson(k);b.appendChild(hero);
  const tiles=el('div','tiles');
- [['exam','🏆','Luyện thi','Đề ngẫu nhiên, chữa ngay','c6'],['map','🗺️','Lộ trình','Xem các bài học','c5'],['vocab','📚','Từ vựng','9 chủ đề Starters','c3'],['abc','🔤','Chữ cái ABC','Âm & cách đọc','c2'],['chat','💬','Trò chuyện','Nói tự do với Thỏ','c4'],['tips','💡','Mẹo thi','Cho bố mẹ và bé','c1']]
+ [['iview','🎓','Phỏng vấn học bổng','Hỏi sâu theo câu trả lời','c4'],['exam','🏆','Luyện thi','Đề ngẫu nhiên, chữa ngay','c6'],['map','🗺️','Lộ trình','Xem các bài học','c5'],['vocab','📚','Từ vựng','9 chủ đề Starters','c3'],['abc','🔤','Chữ cái ABC','Âm & cách đọc','c2'],['chat','💬','Trò chuyện','Nói tự do với Thỏ','c4'],['tips','💡','Mẹo thi','Cho bố mẹ và bé','c1']]
  .forEach(([k2,i,n,s,c])=>{const t=el('button','tile '+c,'<span class="i">'+i+'</span>'+n+'<small>'+s+'</small>');t.onclick=()=>go(k2);tiles.appendChild(t)});
  b.appendChild(tiles);
  say([E('Hello, {name}!'),V(P().hello+' Con chạm nút Học tiếp nhé!')]);

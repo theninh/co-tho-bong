@@ -122,6 +122,7 @@ input.f,select.f{width:100%;font:inherit;font-size:16px;padding:12px;border-radi
 .bar{height:10px;border-radius:9px;background:#0001;overflow:hidden}.hero .bar{background:#fff5}
 .bar i{display:block;height:100%;background:var(--ok);border-radius:9px;transition:width .4s}.hero .bar i{background:#fff}
 .tag{font-size:13px;font-weight:800;color:var(--muted);text-align:center;margin:6px 0 8px;min-height:16px}
+.qnav{display:flex;justify-content:space-between;align-items:center;gap:10px;margin-top:14px}.qnav .btn{display:none;margin:0}.qnav .btn.show{display:block}.qnav .next{margin-left:auto}
 .next.pulse{animation:np 1s infinite}@keyframes np{50%{transform:scale(1.06)}}
 .opt.hint{animation:hintp .8s infinite;outline:4px solid var(--sun)}@keyframes hintp{50%{transform:scale(1.05)}}
 .ltile.hint{animation:hintp .8s infinite;background:var(--sun)}
@@ -660,18 +661,28 @@ function session(title,items,opt={}){
  const bar=el('div','bar');const fillb=el('i');bar.appendChild(fillb);b.appendChild(bar);
  const tag=el('div','tag');b.appendChild(tag);
  const area=el('div');b.appendChild(area);
- const next=el('button','btn p next','Tiếp theo ▶');b.appendChild(next);
+ const nav=el('div','qnav');const back=el('button','btn qback','◀ Câu trước');const next=el('button','btn p next','Tiếp theo ▶');nav.append(back,next);b.appendChild(nav);
+ const views=[];let pos=0;
+ function tagFor(k){if(k>=queue.length)return'';const it=queue[k];return(k<i?'👀 Xem lại · ':'')+(it.retry?'🔁 Luyện lại dạng bài vừa sai · ':'')+it.name+' · '+(k+1)+'/'+queue.length+(S.handsFree&&k===i?' · 🎙️ tự nghe':'')}
+ function showView(k){pos=k;views.forEach((v,j)=>{if(v)v.style.display=j===k?'':'none'});tag.textContent=tagFor(k);back.classList.toggle('show',k>0);next.classList.remove('pulse');
+  if(k<i){stopSpeaking();stopListening();autoMic=null;next.classList.add('show');next.textContent=k+1<i?'Câu sau ▶':(i>=queue.length?'Về bảng kết quả ▶':'Về câu đang làm ▶')}
+  else if(k>=queue.length){next.classList.remove('show')}
+  else{const v=views[k];next.textContent='Tiếp theo ▶';next.classList.toggle('show',!!v.doneOnce);autoMic=v.doneOnce?null:(v.am||null)}
+  scrollTo(0,0)}
+ back.onclick=()=>{if(pos>0)showView(pos-1)};
  function step(){if(i>=queue.length)return finish();fillb.style.width=Math.round(i/queue.length*100)+'%';
-  area.innerHTML='';next.classList.remove('show');const it=queue[i];let first=null,best=0;autoMic=null;armTok=null;autoTok++;autoNextFn=()=>{if(next.classList.contains('show'))next.onclick()};
-  tag.textContent=(it.retry?'🔁 Luyện lại dạng bài vừa sai · ':'')+it.name+' · '+(i+1)+'/'+queue.length;
-  it.run(area,s=>{if(first==null)first=s;best=Math.max(best,s);next.classList.add('show');if(s>=3){next.classList.add('pulse');autoMic=null;armNext()}},{exam:EXAM});
-  if(S.handsFree)tag.textContent+=' · 🎙️ tự nghe';
-  next.onclick=()=>{next.classList.remove('pulse');const f=first==null?0:first;res.push({type:it.type,sec:it.sec,name:it.name,first:f,best,retry:!!it.retry});
+  next.classList.remove('show','pulse');const k=i,it=queue[k];let first=null,best=0;autoMic=null;armTok=null;autoTok++;
+  autoNextFn=()=>{if(pos===k&&k===i&&next.classList.contains('show'))next.onclick()};
+  const v=el('div');views[k]=v;area.appendChild(v);showView(k);
+  it.run(v,s=>{if(k!==i)return;if(first==null)first=s;best=Math.max(best,s);v.doneOnce=true;if(pos===k){next.classList.add('show');if(s>=3)next.classList.add('pulse')}if(s>=3){autoMic=null;armNext()}},{exam:EXAM});
+  v.am=autoMic;v.rec=()=>({first,best})}
+ next.onclick=()=>{if(pos<i){showView(pos+1);return}if(i>=queue.length)return;const it=queue[i];const {first,best}=views[i].rec();next.classList.remove('pulse');
+   const f=first==null?0:first;res.push({type:it.type,sec:it.sec,name:it.name,first:f,best,retry:!!it.retry});
    if(f>=3)addStars(1);
    if(f<3){S.mistakes[it.type]=(S.mistakes[it.type]||0)+1;if(!it.retry&&!opt.noRetry){const r=make(it.type,it.opt);r.retry=true;queue.splice(Math.min(i+3,queue.length),0,r)}}
    else if(it.retry||opt.review){S.mistakes[it.type]=Math.max(0,(S.mistakes[it.type]||0)-1)}
-   save();i++;step()}}
- function finish(){fillb.style.width='100%';tag.textContent='';area.innerHTML='';next.classList.remove('show');stopSpeaking();
+   save();i++;step()}
+ function finish(){fillb.style.width='100%';tag.textContent='';views.forEach(v=>v&&(v.style.display='none'));const sv=el('div');views[queue.length]=sv;area.appendChild(sv);pos=queue.length;next.classList.remove('show');back.classList.toggle('show',queue.length>0);stopSpeaking();
   const main=res.filter(r=>!r.retry);const tot=main.reduce((a,x)=>a+x.first,0),max=main.length*3||1;const pct=Math.round(tot/max*100);
   const card=el('div','card');card.appendChild(txt('div','big',pct>=80?'🏆':pct>=50?'🥈':'💪'));
   card.appendChild(txt('div','sum',(opt.exam?'Điểm bài thi: ':'Kết quả: ')+tot+' / '+max+' ('+pct+'%)'));
@@ -684,7 +695,7 @@ function session(title,items,opt={}){
   if(opt.onNext){const nb=txt('button','btn p','Bài tiếp theo ▶');nb.onclick=opt.onNext;row.appendChild(nb)}
   if(weak.length){const wb=txt('button','btn c','🔁 Luyện lại phần sai');wb.onclick=()=>reviewSession(weak);row.appendChild(wb)}
   if(opt.again){const ab=txt('button','btn','📝 Làm đề mới');ab.onclick=opt.again;row.appendChild(ab)}
-  const hb=txt('button','btn','🏠 Về nhà');hb.onclick=()=>go('home');row.appendChild(hb);card.appendChild(row);area.appendChild(card);
+  const hb=txt('button','btn','🏠 Về nhà');hb.onclick=()=>go('home');row.appendChild(hb);card.appendChild(row);sv.appendChild(card);
   opt.done&&opt.done(pct);
   mood(pct>=50?'happy':null);if(pct>=80)burst();
   const p=P();say([E(pct>=80?'Fantastic!':pct>=50?'Good job!':'Good try!'),V(pct>=70?p.end[0]:p.end[1])])}

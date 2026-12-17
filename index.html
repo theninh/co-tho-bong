@@ -180,6 +180,7 @@ input.f,select.f{width:100%;font:inherit;font-size:16px;padding:12px;border-radi
 }
 .resume{margin-bottom:12px}.resume .hero{margin-bottom:4px}.rx{background:none;font-size:13px;color:var(--muted);text-decoration:underline;display:block;margin:0 auto}
 .hero.gold{background:#FFB020;box-shadow:0 6px 0 #C98500}.hero.gold .i{color:#C98500}
+.stepnav{display:flex;justify-content:space-between;margin-top:10px}.stepnav .btn{display:none}.stepnav .btn.show{display:inline-block}.stepnav .snext{margin-left:auto}
 .iv .ivstep{font-size:12px;font-weight:800;color:var(--muted)}
 .blanks{display:flex;gap:10px;justify-content:center;margin:10px 0}
 .blank{min-width:64px;border-radius:14px;background:#F4EEF3;padding:6px 8px;border:3px solid transparent}.blank.on{border-color:var(--teal);background:#fff}
@@ -1006,38 +1007,43 @@ function pizzaSVG(n){let s='<svg width="96" height="96" viewBox="0 0 100 100"><c
 /* mỗi bài = nhiều bước hỏi nối tiếp như cô phỏng vấn; bước: {qv,qe,vis,ans:[..],lab:[..],hv:[..],he:[..],xv,xe} */
 function interview(area,report,steps){const en=ML()==='en';let si=0,wrong=0,hinted=0;
  const card=el('div','card iv');area.appendChild(card);
+ const panes=[],paneAm=[];let view=0;const snav=el('div','stepnav');const sb=txt('button','btn sm sback','◀ Ý trước'),sn=txt('button','btn sm snext','Ý sau ▶');snav.append(sb,sn);card.appendChild(snav);
+ const L='abcdef';
+ function showPane(k){view=k;panes.forEach((p,j)=>{if(p)p.style.display=j===k?'':'none'});sb.classList.toggle('show',k>0);sn.classList.toggle('show',k<si);sn.textContent=k+1<si?'Ý sau ▶':'Về ý đang làm ▶';
+  if(k<si){stopSpeaking();stopListening();autoMic=null}else autoMic=paneAm[k]||null}
+ sb.onclick=()=>{if(view>0)showPane(view-1)};sn.onclick=()=>{if(view<si)showPane(view+1)};
  function score(){return wrong===0&&!hinted?3:(wrong<=1&&hinted<=1)?2:1}
- function show(){const st=steps[si];card.innerHTML='';
-  if(steps.length>1)card.appendChild(txt('div','ivstep',(en?'Question ':'Câu hỏi ')+(si+1)+'/'+steps.length));
-  card.appendChild(txt('div','mq',en?st.qe:st.qv));if(en)card.appendChild(txt('div','mean msub',st.qv));
-  if(st.vis)card.appendChild(el('div','mvis',st.vis));
-  const bl=el('div','blanks');const boxes=st.ans.map((_,i)=>{const w=el('div','blank');if(st.lab&&st.lab[i])w.appendChild(el('div','bl',st.lab[i]));const v=el('div','bv','');w.appendChild(v);w.onclick=()=>{bi=i;mark()};bl.appendChild(w);return v});card.appendChild(bl);
+ function show(){const st=steps[si];const myIdx=si;const pane=el('div');panes[si]=pane;card.insertBefore(pane,snav);
+  if(steps.length>1)pane.appendChild(txt('div','ivstep',(en?'Part ':'Ý ')+L[si]+' · '+(si+1)+'/'+steps.length));
+  pane.appendChild(txt('div','mq',(steps.length>1?L[si]+') ':'')+(en?st.qe:st.qv)));if(en)pane.appendChild(txt('div','mean msub',st.qv));
+  if(st.vis)pane.appendChild(el('div','mvis',st.vis));
+  const bl=el('div','blanks');const boxes=st.ans.map((_,i)=>{const w=el('div','blank');if(st.lab&&st.lab[i])w.appendChild(el('div','bl',st.lab[i]));const v=el('div','bv','');w.appendChild(v);w.onclick=()=>{bi=i;mark()};bl.appendChild(w);return v});pane.appendChild(bl);
   let bi=0;const val=st.ans.map(()=> '');
   function mark(){boxes.forEach((b,i)=>{b.textContent=val[i]||' ';b.parentNode.classList.toggle('on',i===bi)})}mark();
   const kp=el('div','keypad');['1','2','3','4','5','6','7','8','9','⌫','0','✔'].forEach(k=>{const b=txt('button','key'+(k==='✔'?' ok':k==='⌫'?' del':''),k);
    b.onclick=()=>{if(k==='⌫'){val[bi]=val[bi].slice(0,-1);mark();return}if(k==='✔'){check();return}if(val[bi].length<3)val[bi]+=k;if(val[bi].length>=String(st.ans[bi]).length&&bi<val.length-1)bi++;mark()};kp.appendChild(b)});
-  card.appendChild(kp);
+  pane.appendChild(kp);
   const row=el('div','row');const r1=txt('button','btn y sm','🔊 Nghe lại');r1.onclick=()=>say(en?[E(st.qe)]:[V(st.qv)]);
   const r2=txt('button','btn sm','💡 Gợi ý');let hi=0;r2.onclick=()=>{hinted++;const h=(en?st.he:st.hv)||[];say(en?[E(h[Math.min(hi,h.length-1)]||'Think step by step.'),V((st.hv||[])[Math.min(hi,(st.hv||[]).length-1)]||'')]:[V(h[Math.min(hi,h.length-1)]||'Con nghĩ từng bước nhé.')]);hi++};
   const mw=el('div','micw');const mic=txt('button','mic sm2','🎤');mw.appendChild(mic);mw.appendChild(txt('div','miclbl','Nói đáp án'));
   mic.onclick=(a)=>{if(cur){stopListening();return}curMic=mic;listen(t=>{},{lang:en?'en-US':'vi-VN',auto:a===true}).then(res=>{if(res.autofail){autoMic=null;return}if(!res.alts||!res.alts.length){if(res.none)say([V('Máy này chưa nghe được micro, con bấm số nhé.')]);autoMic=null;return}
     let ns=[];for(const a of res.alts){ns=pickAnswer(a,val.length);if(ns.length)break}if(!ns.length){const c0=norm(res.alts[0]);if(/again|repeat|nghe lai|lại/.test(c0)){say(en?[E(st.qe)]:[V(st.qv)]);return}if(/goi y|gợi ý|help|hint/.test(res.alts[0].toLowerCase())){r2.onclick();return}say([V('Cô chưa nghe ra số. Con nói lại hoặc bấm số nhé.')]);return}
     ns.slice(0,val.length).forEach((n,i)=>val[i]=String(n));mark();check()})};
-  row.append(r1,mw,r2);card.appendChild(row);if(S.handsFree)autoMic=()=>mic.onclick(true);
-  function check(){if(val.some(v=>v===''))return say([V(en?'Con điền đủ các ô nhé.':'Con điền đủ các ô nhé.')]);
+  row.append(r1,mw,r2);pane.appendChild(row);if(S.handsFree)autoMic=()=>mic.onclick(true);paneAm[myIdx]=autoMic;showPane(myIdx);
+  function check(){if(myIdx!==si||pane.dataset.done)return;if(val.some(v=>v===''))return say([V(en?'Con điền đủ các ô nhé.':'Con điền đủ các ô nhé.')]);
    const ok=val.map((v,i)=>+v===st.ans[i]);
-   if(ok.every(Boolean)){mood('happy');burst();boxes.forEach(b=>b.parentNode.classList.add('good'));
+   if(ok.every(Boolean)){pane.dataset.done=1;paneAm[myIdx]=null;mood('happy');burst();boxes.forEach(b=>b.parentNode.classList.add('good'));
     const p=pick(P().praise);const ex=en?[E(st.xe)]:[V(st.xv)];
     if(si<steps.length-1){autoMic=null;say([E(p[0]),V(p[1]),...ex,V(en?'':'Cô hỏi tiếp nhé!'),...(en?[E('Next question!')]:[])].filter(x=>x.t)).then(()=>{si++;show()})}
     else{report(score());say([E(p[0]),V(p[1]),...ex]);done()}}
    else{wrong++;mood('think');ok.forEach((g,i)=>{if(!g){val[i]='';boxes[i].parentNode.classList.add('bad');setTimeout(()=>boxes[i].parentNode.classList.remove('bad'),600)}});bi=ok.findIndex(g=>!g);mark();
     const h=(en?st.he:st.hv)||[];
-    if(wrong%3===0){st.ans.forEach((a,i)=>val[i]=String(a));mark();say([V(P().wrong+(st.xv))].concat(en?[E(st.xe)]:[]));
+    if(wrong%3===0){pane.dataset.done=1;paneAm[myIdx]=null;st.ans.forEach((a,i)=>val[i]=String(a));mark();say([V(P().wrong+(st.xv))].concat(en?[E(st.xe)]:[]));
      if(si<steps.length-1){autoMic=null;si++;setTimeout(show,4200)}else{report(score());done()}}
     else{const k=Math.min((wrong%3)-1,h.length-1);say(en?[E('Not yet. '+(h[k]||'Try again.')),V((st.hv||[])[k]||'')]:[V(P().almost+(h[k]||'con thử lại nhé.'))])}}}
   say(en?[E(st.qe)]:[V(st.qv)])}
  function done(){const w=el('div','row');const b=txt('button','btn sm','🎤 Con giải thích cách làm');b.onclick=()=>{curMic=null;say([V('Con nói cho cô nghe con đã nghĩ thế nào nhé.')]).then(()=>listen(()=>{},{lang:en?'en-US':'vi-VN',long:true}).then(res=>{const said=res.alts&&res.alts.length;mood('happy');say(said?[V('Con giải thích rõ ràng lắm! Giám khảo rất thích bé biết nói cách mình nghĩ.'),V('Cách giải của cô: '+steps.map(s=>s.xv).join(' '))]:[V('Cách giải của cô: '+steps.map(s=>s.xv).join(' '))])}))};
-  const c=txt('button','btn sm','📖 Xem cách giải');c.onclick=()=>say([V(steps.map(s=>s.xv).join(' '))]);w.append(b,c);card.appendChild(w)}
+  const c=txt('button','btn sm','📖 Xem cách giải');c.onclick=()=>say([V(steps.map(s=>s.xv).join(' '))]);w.append(b,c);(panes[panes.length-1]||card).appendChild(w)}
  show()}
 const NV={
 nv_candy:['Trang 1','Cộng nhẩm có lời',()=>{const a=rnd(2,6),b=rnd(2,7);return[{qv:'Con có thích ăn kẹo không? Con có '+a+' cái kẹo, cô cho con thêm '+b+' cái. Con có tất cả bao nhiêu cái kẹo?',qe:'Do you like sweets? You have '+a+' sweets and I give you '+b+' more. How many sweets do you have?',vis:'<div class="count wrap sm">'+rr('🍬',a)+' <b>+</b> '+rr('🍬',b)+'</div>',ans:[a+b],hv:['Con nhớ số '+a+' trong đầu, rồi đếm thêm '+b+' nữa nhé.','Bắt đầu từ '+a+', đếm tiếp: '+(a+1)+', '+(a+2)+'…'],he:['Keep '+a+' in your head and count on '+b+' more.'],xv:a+' thêm '+b+' là '+(a+b)+'.',xe:a+' plus '+b+' is '+(a+b)+'.'}]}],
